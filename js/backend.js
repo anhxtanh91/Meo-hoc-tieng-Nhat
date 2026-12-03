@@ -25,6 +25,10 @@ export const init = async () => {
   if (!configured()) return null;
   try {
     const c = await client();
+    // Lần trước bỏ chọn "Nhớ tài khoản": mở lại app thì đăng xuất
+    let forget = false, tab = false;
+    try { forget = localStorage.getItem('meo-forget') === '1'; tab = sessionStorage.getItem('meo-tab') === '1'; } catch { }
+    if (forget && !tab) { await c.auth.signOut({ scope: 'local' }).catch(() => {}); try { localStorage.removeItem('meo-forget'); } catch { } }
     const { data } = await c.auth.getSession();
     user = data.session?.user || null;
     if (user) await pull();

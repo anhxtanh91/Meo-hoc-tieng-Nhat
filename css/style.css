@@ -403,3 +403,12 @@ a.tab { text-align: center; text-decoration: none; color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .cele .bl, .cele-cat, .cele-cat .cc, .cele-cat .cb, .cele-msg, .cele .bl i, .cele .cb i { animation-duration: .01s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; }
 }
+
+/* Ô mật khẩu có nút con mắt, ô "Nhớ tài khoản" */
+.pw { position: relative; display: block; }
+.pw input { padding-right: 48px !important; }
+.pw .eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 42px; height: 42px; border: 0; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
+.pw .eye.on { color: var(--primary); }
+.pw .eye:not(.on) .slash { display: none; }
+.form label.check { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
+.form label.check input { width: 22px; height: 22px; margin: 0; padding: 0; flex: none; accent-color: var(--primary); }

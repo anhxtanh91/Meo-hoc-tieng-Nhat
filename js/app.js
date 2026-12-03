@@ -96,13 +96,14 @@ function viewLogin() {
     <div class="tabs"><button class="tab on" data-tab="in">Đăng nhập</button><button class="tab" data-tab="up">Đăng ký</button></div>
     <form id="f-in" class="card form">
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
-      <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required minlength="6"></label>
+      <label>Mật khẩu<span class="pw"><input name="password" type="password" autocomplete="current-password" required minlength="6"><button type="button" class="eye" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
+      <label class="check"><input type="checkbox" name="remember" checked> Nhớ tài khoản trên máy này</label>
       <button class="btn primary">Đăng nhập</button>
     </form>
     <form id="f-up" class="card form" hidden>
       <label>Tên hiển thị<input name="name" required maxlength="24" placeholder="Ví dụ: Bố, Mẹ, Bé Na"></label>
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
-      <label>Mật khẩu (ít nhất 6 ký tự)<input name="password" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label>Mật khẩu (ít nhất 6 ký tự)<span class="pw"><input name="password" type="password" autocomplete="new-password" required minlength="6"><button type="button" class="eye" aria-label="Hiện mật khẩu" title="Hiện mật khẩu"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path class="slash" d="M4 4l16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></span></label>
       <label>Mã mời<input name="invite" maxlength="6" placeholder="6 ký tự" style="text-transform:uppercase"></label>
       <p class="muted small">Người đầu tiên trong nhà để trống ô này và sẽ nhận mã mời cho cả nhà.</p>
       <button class="btn primary">Tạo tài khoản</button>
@@ -110,6 +111,15 @@ function viewLogin() {
     <p class="err" id="err" role="alert"></p>
     <button class="link" id="guest">Học thử, chưa cần tài khoản</button>
   </main>`;
+  // Nút con mắt: hiện / ẩn mật khẩu
+  app.querySelectorAll('.pw .eye').forEach(b => b.onclick = () => {
+    const i = b.previousElementSibling, show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.classList.toggle('on', show);
+    b.setAttribute('aria-label', show ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+  });
+  // Nhớ tài khoản: điền sẵn email đã lưu
+  try { const em = localStorage.getItem('meo-email'); if (em) $('#f-in').email.value = em; } catch { }
   app.querySelectorAll('.tab').forEach(b => b.onclick = () => {
     app.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
     $('#f-in').hidden = b.dataset.tab !== 'in';
@@ -123,6 +133,10 @@ function viewLogin() {
     busy(f, true);
     try {
       await backend.signIn(Object.fromEntries(new FormData(f)));
+      try {
+        if (f.remember.checked) { localStorage.setItem('meo-email', f.email.value.trim()); localStorage.removeItem('meo-forget'); }
+        else { localStorage.removeItem('meo-email'); localStorage.setItem('meo-forget', '1'); sessionStorage.setItem('meo-tab', '1'); }
+      } catch { }
       setGuest(false);
       location.hash = '#/';
       route();
