@@ -243,7 +243,7 @@ function pathHtml(stageIds, section) {
 }
 
 const sectionHead = (title, pill, tabs = '') =>
-  `<a href="#/" class="back">← Trang chủ</a><h1>${title} <span class="pill">${pill}</span></h1>${tabs}`;
+  `<a href="#/" class="back" aria-label="Trang chủ" title="Trang chủ">←</a><h1>${title} <span class="pill">${pill}</span></h1>${tabs}`;
 
 function viewKana(tab) {
   const tabs = `<div class="tabs"><a class="tab ${tab !== 'chart' ? 'on' : ''}" href="#/kana">Lộ trình học</a><a class="tab ${tab === 'chart' ? 'on' : ''}" href="#/kana/chart">Bảng chữ</a></div>`;
@@ -311,7 +311,7 @@ function viewLesson(id) {
   if (i === -1 || !nodeUnlocked(i)) { location.hash = '#/'; return; }
   const n = PATH[i];
   const l = n.test ? null : findLesson(id);
-  let body = `<a href="#/${sectionOf(n)}" class="back">← ${SECTION_NAME[sectionOf(n)]}</a><h1>${esc(n.title)}</h1><p class="muted">${esc(l?.goal || n.sub)}</p>`;
+  let body = `<a href="#/${sectionOf(n)}" class="back" aria-label="${SECTION_NAME[sectionOf(n)]}" title="${SECTION_NAME[sectionOf(n)]}">←</a><h1>${esc(n.title)}</h1><p class="muted">${esc(l?.goal || n.sub)}</p>`;
   if (n.test) {
     const best = store.score(`${id}:test`);
     body += `<section class="card">
