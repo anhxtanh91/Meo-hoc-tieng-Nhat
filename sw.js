@@ -7,7 +7,7 @@ const AUDIO = 'meo-audio';
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/app.js', 'js/store.js', 'js/backend.js', 'js/config.js', 'js/exercises.js',
-  'js/speech.js', 'js/audiokey.js', 'js/celebrate.js', 'js/cat.js', 'js/util.js', 'js/dict.js', 'js/version.js', 'js/breeds.js',
+  'js/speech.js', 'js/audiokey.js', 'js/celebrate.js', 'js/saycheck.js', 'js/cat.js', 'js/util.js', 'js/dict.js', 'js/version.js', 'js/breeds.js',
   'data/kana.js', 'data/lessons.js', 'data/n5-2.js', 'data/n5-3.js', 'data/n5-4.js', 'data/n5-5.js', 'data/n4-6.js', 'data/n4-7.js', 'data/n4-8.js', 'data/n4-9.js', 'data/n4-10.js', 'data/n3-11.js', 'data/n3-12.js', 'data/n3-13.js',
   'data/n3-14.js', 'data/n3-15.js', 'data/n3-16.js', 'data/n3-17.js', 'data/n3-18.js', 'data/n2-19.js', 'data/n2-20.js', 'data/n2-21.js', 'data/n2-22.js', 'data/n2-23.js', 'data/n2-24.js', 'data/n2-25.js', 'data/n2-26.js', 'data/n2-27.js', 'data/n2-28.js', 'data/n1-29.js', 'data/n1-30.js', 'data/n1-31.js', 'data/n1-32.js', 'data/n1-33.js', 'data/n1-34.js', 'data/n1-35.js', 'data/n1-36.js', 'data/strokes.js', 'js/stroke.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',

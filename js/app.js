@@ -9,6 +9,7 @@ import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
 import { showStrokes } from './stroke.js';
 import { celebrate } from './celebrate.js';
+import { saidRight } from './saycheck.js';
 
 const app = $('#app');
 const ver = $('.ver'); if (ver) ver.textContent = 'v' + (self.APP_VERSION || '?');
@@ -515,16 +516,18 @@ function renderSpeak(q, box) {
     <button class="btn primary wide" id="go">Mình đã đọc xong</button>`;
   $('#play').onclick = () => speak(q.jp, { rate: 0.75 });
   speak(q.jp, { rate: 0.75 });
-  let listening = null;
+  let listening = null, warned = false;
   const showHeard = t => {
-    const norm = x => (x || '').replace(/[\s、。！？!?「」.,]/g, '');
-    const same = t && (norm(t) === norm(q.jp) || (q.k && norm(t) === norm(q.k)));
-    $('#heard').innerHTML = t ? `Mèo nghe được: <span class="jp">${esc(t)}</span>${same ? '<b class="ok-say">✓ Chuẩn lắm!</b>' : ''}` : 'Mèo chưa nghe rõ, bấm mic thử lại nhé.';
-    return same;
+    const ok = saidRight(t, q.jp);
+    $('#heard').innerHTML = t
+      ? `Mèo nghe được: <span class="jp">${esc(t)}</span><br>${ok ? '<b class="ok-say">✓ Chuẩn lắm!</b>' : '<b class="bad-say">✗ Chưa đúng, nghe lại 🔊 rồi bấm mic đọc lại nhé.</b>'}`
+      : '<b class="bad-say">Mèo chưa nghe rõ, bấm mic đọc lại nhé.</b>';
+    return ok;
   };
   if ($('#mic')) $('#mic').onclick = async () => {
     const mic = $('#mic');
     if (listening) return;
+    warned = false;
     mic.classList.add('on'); mic.disabled = true;
     $('#heard').textContent = 'Mèo đang nghe... đọc xong thì bấm "Mình đã đọc xong"';
     listening = listenOnce().then(t => ({ t }), () => ({ err: true }));
@@ -533,16 +536,20 @@ function renderSpeak(q, box) {
     if (!document.body.contains(mic)) return;
     mic.classList.remove('on'); mic.disabled = false;
     if (r.err) $('#heard').textContent = 'Máy này chưa cho dùng micro. Hãy cho phép micro trong cài đặt rồi thử lại.';
-    else showHeard(r.t);
+    else if (!showHeard(r.t)) { warned = true; $('#go').textContent = 'Bỏ qua, sang câu sau'; }
+    else $('#go').textContent = 'Câu tiếp theo';
   };
   $('#go').onclick = async () => {
-    // Đang nghe: dừng thu, chấm câu vừa đọc; đọc đúng thì khen rồi mới sang câu sau
+    // Đang nghe: dừng thu và chấm. Đúng thì khen rồi sang câu sau; chưa đúng thì báo, bấm lần nữa mới sang.
     if (listening) {
       const go = $('#go'); go.disabled = true;
       endListening();
       const r = await listening;
       if (!document.body.contains(go)) return;
-      if (!r.err && r.t && showHeard(r.t)) { await new Promise(res => setTimeout(res, 1400)); if (!document.body.contains(go)) return; }
+      go.disabled = false;
+      if (r.err) { $('#heard').textContent = 'Máy này chưa cho dùng micro.'; }
+      else if (showHeard(r.t)) { await new Promise(res => setTimeout(res, 1400)); if (!document.body.contains(go)) return; }
+      else if (!warned) { warned = true; go.textContent = 'Bỏ qua, sang câu sau'; return; }
     }
     next();
   };

@@ -416,3 +416,4 @@ a.tab { text-align: center; text-decoration: none; color: var(--ink); }
 @keyframes mic-pulse { 50% { box-shadow: 0 4px 0 var(--ink), 0 0 0 10px rgba(255,122,69,.25); } }
 .ok-say { display: inline-block; margin-left: 8px; color: var(--good); font-size: 1.15rem; animation: say-pop .5s cubic-bezier(.2,1.6,.4,1) both; }
 @keyframes say-pop { from { transform: scale(.2); opacity: 0; } }
+.bad-say { display: inline-block; color: var(--bad); animation: say-pop .4s ease-out both; }
