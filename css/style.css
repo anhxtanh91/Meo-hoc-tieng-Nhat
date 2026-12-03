@@ -136,19 +136,36 @@ body:has(.bottomnav) .ver { bottom: calc(66px + env(safe-area-inset-bottom)); }
 .goalrow { display: flex; align-items: center; gap: 16px; }
 .goalcard p { margin: 8px 0 0; }
 .banner { display: block; text-decoration: none; font-weight: 700; background: #fff1e0; }
-.stage h2 { margin-top: 28px; }
+.stage { margin: 10px 0; border: 2px solid var(--line); border-radius: 18px; background: var(--paper); }
+.stage[open] { background: transparent; border-color: transparent; }
+.stage summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; list-style: none; border-radius: 16px; }
+.stage summary::-webkit-details-marker { display: none; }
+.stage summary::after { content: '▾'; color: var(--muted); transition: transform .2s; }
+.stage[open] summary { background: var(--paper); border: 2px solid var(--line); margin-bottom: 4px; }
+.stage[open] summary::after { transform: rotate(180deg); }
+.stage .sicon { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; border: 2px solid var(--ink); font-weight: 800; background: var(--primary); color: #fff; }
+.stage.done .sicon { background: var(--gold); color: var(--ink); }
+.stage.locked .sicon { background: #eee6d6; border-color: var(--locked); }
+.stage .stitle { flex: 1; min-width: 0; }
+.stage .stitle b { display: block; line-height: 1.2; }
+.stage .stitle small { color: var(--muted); font-size: .8rem; }
+.stage.locked .stitle b { color: var(--locked); }
+.stage .sprog { flex: none; width: 56px; height: 8px; border-radius: 4px; background: #eee6d6; overflow: hidden; }
+.stage .sprog i { display: block; height: 100%; background: var(--primary); }
+.stage.done .sprog i { background: var(--gold); }
+.stage .scount { flex: none; font-size: .8rem; color: var(--muted); min-width: 28px; text-align: right; }
 .path { list-style: none; padding: 0; margin: 0; position: relative; }
 /* đường nối thẳng giữa các bài */
-.path::before { content: ''; position: absolute; left: 33px; top: 30px; bottom: 30px; border-left: 4px dotted var(--line); }
-.node { position: relative; margin: 10px 0; }
+.path::before { content: ''; position: absolute; left: 29px; top: 26px; bottom: 26px; border-left: 4px dotted var(--line); }
+.node { position: relative; margin: 4px 0; }
 .node a {
-  display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; min-height: 76px;
+  display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; min-height: 60px;
   padding: 8px 12px 8px 6px; text-decoration: none; border-radius: 16px; position: relative;
 }
 .node.open a, .node.done a { background: var(--paper); border: 2px solid var(--line); }
 .node.locked a { border: 2px solid transparent; }
 .node .dot {
-  flex: none; width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.3rem; font-weight: 800;
+  flex: none; width: 44px; height: 44px; display: grid; place-items: center; font-size: 1.1rem; font-weight: 800;
   border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: var(--paper);
 }
 .node.open .dot { background: var(--primary); color: #fff; }

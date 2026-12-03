@@ -210,8 +210,20 @@ function viewHub() {
 function pathHtml(stageIds, section) {
   const cur = currentIndex(section);
   let html = '';
-  for (const st of STAGES.filter(x => stageIds.includes(x.id))) {
-    html += `<section class="stage"><h2>${st.name}: ${st.title}</h2><ol class="path">`;
+  const list = STAGES.filter(x => stageIds.includes(x.id));
+  // Chặng đang học mở sẵn; các chặng khác gập lại thành một dòng để khỏi kéo dài.
+  const curStage = PATH[cur]?.stage ?? list.find(st => PATH.some(n => n.stage === st.id && !nodeDone(n)))?.id;
+  for (const st of list) {
+    const nodes = PATH.filter(n => n.stage === st.id);
+    const nDone = nodes.filter(nodeDone).length, all = nDone === nodes.length;
+    const firstI = PATH.indexOf(nodes[0]), started = nodeUnlocked(firstI);
+    const icon = all ? '✓' : started ? '★' : '🔒';
+    const state = all ? 'done' : started ? 'open' : 'locked';
+    html += `<details class="stage ${state}" ${st.id === curStage ? 'open' : ''}><summary>
+      <span class="sicon">${icon}</span>
+      <span class="stitle"><b>${st.name}</b><small>${st.title}</small></span>
+      <span class="sprog"><i style="width:${Math.round(nDone / nodes.length * 100)}%"></i></span>
+      <span class="scount">${nDone}/${nodes.length}</span></summary><ol class="path">`;
     PATH.forEach((n, i) => {
       if (n.stage !== st.id) return;
       const done = nodeDone(n), open = nodeUnlocked(i), here = i === cur;
@@ -223,7 +235,7 @@ function pathHtml(stageIds, section) {
           <span class="label"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></span>
         </a></li>`;
     });
-    html += '</ol></section>';
+    html += '</ol></details>';
   }
   return html;
 }
