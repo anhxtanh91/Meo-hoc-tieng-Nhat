@@ -91,7 +91,7 @@ const page = (active, body) => {
 // ---------- Màn hình: đăng nhập ----------
 function viewLogin() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi JLPT N5 đến N2 mỗi ngày cùng chú mèo đen.</p></div>
+    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi JLPT N5 đến N1 mỗi ngày cùng chú mèo đen.</p></div>
     <div class="tabs"><button class="tab on" data-tab="in">Đăng nhập</button><button class="tab" data-tab="up">Đăng ký</button></div>
     <form id="f-in" class="card form">
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -148,7 +148,7 @@ function viewLogin() {
 // ---------- Màn hình: làm quen (chế độ học thử) ----------
 function viewWelcome() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N2.</p></div>
+    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N1.</p></div>
     <form id="f" class="card form">
       <label>Mình gọi bạn là gì?<input name="name" required maxlength="24" placeholder="Tên của bạn"></label>
       <fieldset class="goals"><legend>Mỗi ngày bạn muốn học bao lâu?</legend>

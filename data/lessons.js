@@ -30,6 +30,7 @@ import { n2s25 } from './n2-25.js';
 import { n2s26 } from './n2-26.js';
 import { n2s27 } from './n2-27.js';
 import { n2s28 } from './n2-28.js';
+import { n1s29 } from './n1-29.js';
 
 const base = [
 {
@@ -423,16 +424,17 @@ const base = [
 },
 ];
 
-export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11, ...n3s12, ...n3s13, ...n3s14, ...n3s15, ...n3s16, ...n3s17, ...n3s18, ...n2s19, ...n2s20, ...n2s21, ...n2s22, ...n2s23, ...n2s24, ...n2s25, ...n2s26, ...n2s27, ...n2s28];
+export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11, ...n3s12, ...n3s13, ...n3s14, ...n3s15, ...n3s16, ...n3s17, ...n3s18, ...n2s19, ...n2s20, ...n2s21, ...n2s22, ...n2s23, ...n2s24, ...n2s25, ...n2s26, ...n2s27, ...n2s28, ...n1s29];
 
 // Các cấp độ: mỗi chặng 5 bài + bài kiểm tra chặng.
 // N5, N4: 25 bài mỗi cấp, đánh số theo Minna (1–50).
-// N3 (40 bài), N2 (50 bài): bài ngắn 2–3 mẫu ngữ pháp, đánh số lại từ 1 trong cấp.
+// N3 (40 bài), N2 (50 bài), N1 (40 bài): bài ngắn 2–3 mẫu ngữ pháp, đánh số lại từ 1 trong cấp.
 export const levels = [
   { id: 'n5', name: 'N5', firstStage: 1, firstLesson: 1, count: 25, minna: true },
   { id: 'n4', name: 'N4', firstStage: 6, firstLesson: 26, count: 25, minna: true },
   { id: 'n3', name: 'N3', firstStage: 11, firstLesson: 51, count: 40 },
   { id: 'n2', name: 'N2', firstStage: 19, firstLesson: 91, count: 50 },
+  { id: 'n1', name: 'N1', firstStage: 29, firstLesson: 141, count: 40 },
 ];
 // Số bài hiển thị trong cấp (N3 bài 51 → "bài 1").
 export const lessonNo = id => { const lv = levels.findLast(l => id >= l.firstLesson); return lv.minna ? id : id - lv.firstLesson + 1; };
