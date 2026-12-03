@@ -31,8 +31,8 @@ function load() {
   return fresh();
 }
 
-function save() {
-  state.updatedAt = Date.now();
+function save(bump = true) {
+  if (bump) state.updatedAt = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* bỏ qua */ }
   listeners.forEach(fn => fn(state));
   if (syncHook) syncHook(state);
@@ -42,7 +42,8 @@ export const get = () => state;
 export const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 export const onChange = fn => { syncHook = fn; };
 export const update = fn => { fn(state); save(); };
-export const reset = () => { state = fresh(); save(); };
+// Xoá trên máy (vd khi đăng xuất): để mốc thời gian 0 để lần đăng nhập sau lấy dữ liệu trên máy chủ
+export const reset = () => { state = fresh(); save(false); };
 export const replace = s => { state = { ...fresh(), ...s }; save(); };
 
 // ---- Điểm, cá, chuỗi ngày ----

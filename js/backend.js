@@ -80,6 +80,9 @@ export const signIn = async ({ email, password }) => {
 export const signOut = async () => {
   if (!configured()) return;
   const c = await client();
+  // gửi nốt thay đổi chưa kịp đồng bộ (vd vừa đổi mèo) trước khi đăng xuất
+  clearTimeout(pushTimer);
+  if (user) await push().catch(() => {});
   await c.auth.signOut();
   user = null;
 };
