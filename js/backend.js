@@ -39,6 +39,10 @@ const friendly = e => {
   if (/Password should be/i.test(m)) return 'Mật khẩu cần ít nhất 6 ký tự.';
   if (/Database error saving new user/i.test(m)) return 'Mã mời không đúng.';
   if (/Email not confirmed/i.test(m)) return 'Hãy mở email và bấm vào đường dẫn xác nhận trước.';
+  const wait = m.match(/after (\d+) seconds?/i);
+  if (wait) return `Bạn vừa bấm rồi, đợi ${wait[1]} giây rồi thử lại nhé.`;
+  if (/rate limit/i.test(m)) return 'Hệ thống tạm giới hạn số lần gửi email. Đợi một lúc rồi thử lại, hoặc nhờ chủ nhà tắt "Confirm email" trong Supabase.';
+  if (/permission denied/i.test(m)) return 'Máy chủ chưa cấp quyền đọc dữ liệu. Chủ nhà cần chạy lại đoạn lệnh cấp quyền trong Supabase.';
   return m;
 };
 
