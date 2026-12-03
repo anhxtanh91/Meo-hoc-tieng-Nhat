@@ -303,6 +303,9 @@ pre { white-space: pre-wrap; font-size: 1rem; }
 .tile-link small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
 .tile-link.lvl5 .ti { background: var(--primary); color: #fff; }
 .tile-link.lvl4 .ti { background: #7c6cf0; color: #fff; }
+.tile-link.lvl3 .ti { background: #2fa77a; color: #fff; }
+.tile-link.lvl2 .ti { background: #2b86d9; color: #fff; }
+.tile-link.lvl1 .ti { background: #1d1a2b; color: #fff; }
 .tile-link.hot { background: #fff1e0; }
 a.tab { text-align: center; text-decoration: none; color: var(--ink); }
 

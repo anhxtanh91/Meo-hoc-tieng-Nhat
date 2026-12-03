@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as backend from './backend.js';
 import { kanaLessons } from '../data/kana.js';
-import { lessons, stages } from '../data/lessons.js';
+import { lessons, stages, levels, levelRange } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
 import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak } from './speech.js';
 import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
@@ -45,9 +45,11 @@ const applySkin = () => setSkin(catOpen(store.get().cat) ? store.get().cat : 'bl
 const nodeDone = n => store.passed(`${n.id}:test`, needFor(n));
 // Mỗi mục vào thẳng được: bài đầu của bảng chữ và bài 1 luôn mở
 const nodeUnlocked = i => i === 0 || PATH[i].id === 'S0' || PATH[i].id === '1' || nodeDone(PATH[i - 1]);
-const sectionOf = n => n.stage === 0 ? 'kana' : stageInfo(n.stage).level === 'N4' ? 'n4' : 'n5';
-const SECTION_NAME = { kana: 'Bảng chữ cái', n5: 'N5', n4: 'N4' };
-const stageIdsOf = level => STAGES.filter(st => st.level === level).map(st => st.id);
+const levelOfStage = st => levels.findLast(lv => st >= lv.firstStage);
+const sectionOf = n => n.stage === 0 ? 'kana' : levelOfStage(n.stage).id;
+const SECTION_NAME = { kana: 'Bảng chữ cái', ...Object.fromEntries(levels.map(lv => [lv.id, lv.name])) };
+const levelLessons = lv => lessons.filter(l => levelOfStage(l.stage) === lv);
+const levelPassed = lv => levelLessons(lv).filter(l => store.passed(`${l.id}:test`, PASS.lessonTest)).length;
 const partsFor = n => n.test ? [] : n.kana ? PARTS.kana : PARTS.lesson;
 const partUnlocked = (n, j) => j === 0 || store.isDone(`${n.id}:${partsFor(n)[j - 1].id}`);
 const testUnlocked = n => n.test || partsFor(n).every(p => store.isDone(`${n.id}:${p.id}`));
@@ -89,7 +91,7 @@ const page = (active, body) => {
 // ---------- Màn hình: đăng nhập ----------
 function viewLogin() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi N5, N4 mỗi ngày cùng chú mèo đen.</p></div>
+    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi JLPT N5 đến N1 mỗi ngày cùng chú mèo đen.</p></div>
     <div class="tabs"><button class="tab on" data-tab="in">Đăng nhập</button><button class="tab" data-tab="up">Đăng ký</button></div>
     <form id="f-in" class="card form">
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -146,7 +148,7 @@ function viewLogin() {
 // ---------- Màn hình: làm quen (chế độ học thử) ----------
 function viewWelcome() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N4.</p></div>
+    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N1.</p></div>
     <form id="f" class="card form">
       <label>Mình gọi bạn là gì?<input name="name" required maxlength="24" placeholder="Tên của bạn"></label>
       <fieldset class="goals"><legend>Mỗi ngày bạn muốn học bao lâu?</legend>
@@ -187,13 +189,10 @@ function viewHub() {
   const due = store.dueItems().length;
   const kanaNodes = PATH.filter(n => n.kana);
   const kanaDone = kanaNodes.filter(nodeDone).length;
-  const n4Count = lessons.filter(l => l.stage > 5).length;
-  const n4Done = lessons.filter(l => l.stage > 5 && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
-  const n5Done = lessons.filter(l => l.stage <= 5 && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
-  // Học tiếp: mục N5 nếu đã bắt đầu hoặc đã qua chặng 0, không thì bảng chữ
+  // Học tiếp: cấp cao nhất đã mở (qua bài kiểm tra cuối cấp trước), không thì bảng chữ
   const startedN5 = Object.keys(s.done).some(k => /^\d/.test(k)) || nodeDone(PATH.find(n => n.id === 'S0'));
-  const n5Finished = nodeDone(PATH.find(n => n.id === 'S5') || {});
-  const sec = n5Finished && stageIdsOf('N4').length ? 'n4' : startedN5 ? 'n5' : 'kana';
+  const openLv = levels.filter((lv, i) => levelLessons(lv).length && (i === 0 || nodeDone(PATH.find(n => n.id === `S${lv.firstStage - 1}`) || {})));
+  const sec = startedN5 ? openLv.at(-1).id : 'kana';
   const next = PATH[currentIndex(sec)];
   const tile = (href, icon, title, sub, extra = '') =>
     `<a class="tile-link ${extra}" href="${href}"><span class="ti">${icon}</span><b>${title}</b><small>${sub}</small></a>`;
@@ -203,8 +202,7 @@ function viewHub() {
     <a class="btn primary wide continue" href="#/lesson/${next.id}">▶ Học tiếp: ${esc(next.title)}</a>
     <section class="hub">
       ${tile('#/kana', 'あ', 'Bảng chữ cái', `Hiragana, Katakana · ${kanaDone}/${kanaNodes.length} bài`)}
-      ${tile('#/n5', 'N5', 'N5', `Bài 1–25 · đã qua ${n5Done}/25`, 'lvl5')}
-      ${tile('#/n4', 'N4', 'N4', n4Count ? `Bài 26–50 · đã qua ${n4Done}/25` : 'Bài 26–50 · sắp có', 'lvl4')}
+      ${levels.map(lv => tile(`#/${lv.id}`, lv.name, lv.name, levelLessons(lv).length ? `${levelRange(lv)} · đã qua ${levelPassed(lv)}/25` : `${levelRange(lv)} · sắp có`, `lvl${lv.name[1]}`)).join('')}
       ${tile('#/dict', '🔎', 'Tra từ', `${entryCount()} từ và kanji`)}
       ${tile('#/review', '🔁', 'Ôn tập', due ? `${due} mục cần ôn hôm nay` : 'Không có mục cần ôn', due ? 'hot' : '')}
       ${tile('#/progress', '📅', 'Tiến độ', `🔥 ${store.streak()} ngày · ⭐ ${s.xp}`)}
@@ -265,23 +263,19 @@ function viewKanaChart(tabs) {
   app.querySelectorAll('.seg button').forEach(b => b.onclick = () => { chartKata = b.dataset.k === '1'; viewKanaChart(tabs); });
 }
 
-function viewN5() {
-  page('#/', sectionHead('N5', 'Bài 1–25') + `<p class="muted small">Theo trình tự bài của Minna no Nihongo. Chưa thuộc chữ cái? Học <a href="#/kana">Bảng chữ cái</a> trước.</p>`
-    + pathHtml(stageIdsOf('N5'), 'n5')
-    + (lessons.filter(l => l.stage <= 5).length < 25 ? `<section class="card muted small center">Bài ${lessons.filter(l => l.stage <= 5).length + 1}–25 đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
-  setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
-}
-
-function viewN4() {
-  if (stageIdsOf('N4').length) {
-    const n4n = lessons.filter(l => l.stage > 5).length;
-    page('#/', sectionHead('N4', 'Bài 26–50') + pathHtml(stageIdsOf('N4'), 'n4')
-      + (n4n < 25 ? `<section class="card muted small center">Bài ${26 + n4n}–50 đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
-    setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+function viewLevel(lv) {
+  const n = levelLessons(lv).length;
+  const intro = lv.id === 'n5' ? `<p class="muted small">Theo trình tự bài của Minna no Nihongo. Chưa thuộc chữ cái? Học <a href="#/kana">Bảng chữ cái</a> trước.</p>`
+    : lv.minna ? `<p class="muted small">Theo trình tự bài của Minna no Nihongo.</p>` : `<p class="muted small">Ngữ pháp JLPT ${lv.name}, gom theo chủ đề.</p>`;
+  if (!n) {
+    const prev = levels[levels.indexOf(lv) - 1];
+    page('#/', sectionHead(lv.name, levelRange(lv)) + `<section class="card center">${catLive(96, 'sleep')}
+      <p>Mục ${lv.name} đang được soạn. Học xong ${prev.name} là vừa kịp!</p><a class="btn" href="#/${prev.id}">Sang ${prev.name}</a></section>`);
     return;
   }
-  page('#/', sectionHead('N4', 'Bài 26–50') + `<section class="card center">${catLive(96, 'sleep')}
-    <p>Mục N4 đang được soạn. Học xong N5 là vừa kịp!</p><a class="btn" href="#/n5">Sang N5</a></section>`);
+  page('#/', sectionHead(lv.name, levelRange(lv)) + intro + pathHtml(STAGES.filter(st => st.level === lv.name).map(st => st.id), lv.id)
+    + (n < 25 ? `<section class="card muted small center">Còn ${25 - n} bài đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
+  setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
 }
 
 // ---------- Tra từ ----------
@@ -619,11 +613,10 @@ async function viewRank() {
 // ---------- Tiến độ ----------
 function viewProgress() {
   const s = store.get();
-  const passedIn = f => lessons.filter(l => f(l) && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
   const words = lessons.filter(l => store.isDone(`${l.id}:vocab`)).reduce((a, l) => a + l.vocab.length, 0);
   const kanji = lessons.filter(l => store.isDone(`${l.id}:kanji`)).reduce((a, l) => a + l.kanji.length, 0);
   const kana = kanaLessons.filter(l => store.isDone(`${l.id}:learn`)).reduce((a, l) => a + l.chars.length, 0);
-  const n5 = Math.round(passedIn(l => l.stage <= 5) / 25 * 100), n4 = Math.round(passedIn(l => l.stage > 5) / 25 * 100);
+
   // Lịch 16 tuần, mỗi cột một tuần
   const weeks = 16;
   const start = addDays(weekStart(), -7 * (weeks - 1));
@@ -645,8 +638,7 @@ function viewProgress() {
       <div class="tile"><b>📅 ${Object.keys(s.days || {}).length}</b><small>ngày đã học</small></div>
     </section>
     <section class="card"><h3>Lộ trình JLPT</h3>
-      <div class="lvl"><span>N5 (bài 1–25)</span><div class="bar"><i style="width:${n5}%"></i></div><b>${n5}%</b></div>
-      <div class="lvl"><span>N4 (bài 26–50)</span><div class="bar"><i style="width:${n4}%"></i></div><b>${n4}%</b></div>
+      ${levels.map(lv => { const p = Math.round(levelPassed(lv) / 25 * 100); return `<div class="lvl"><span>${lv.name} (${levelRange(lv).toLowerCase()})</span><div class="bar"><i style="width:${p}%"></i></div><b>${p}%</b></div>`; }).join('')}
     </section>
     <section class="card"><h3>Lịch học 16 tuần</h3>
       <div class="heat">${cells}</div>
@@ -748,8 +740,8 @@ function route() {
   if (!store.get().name) return viewWelcome();
   const [, a, b, c] = h.split('/');
   if (a === 'kana') return viewKana(b);
-  if (a === 'n5') return viewN5();
-  if (a === 'n4') return viewN4();
+  const lv = levels.find(x => x.id === a);
+  if (lv) return viewLevel(lv);
   if (a === 'dict') return viewDict();
   if (a === 'lesson') return viewLesson(b);
   if (a === 'play') return viewPlay(b, c);
