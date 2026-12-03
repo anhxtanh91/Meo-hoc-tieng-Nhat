@@ -98,17 +98,29 @@ function setEyes(g, eyes) {
   }
 }
 
-// Đuôi: các điểm từ hàng 42 đến 51, cột từ 47 trở ra; vẫy bằng cách lệch ngọn đuôi
-function wagTail(g, amp) {
-  if (!amp) return;
-  const cells = [];
-  for (let y = 42; y <= 51; y++) for (let x = 47; x < S; x++) if (BASE[y][x] === '#') { cells.push([x, y]); g[y][x] = '.'; }
-  for (const [x, y] of cells) put(g, x + Math.round(amp * (52 - y) / 10), y, '#');
+// Đuôi: xoá đuôi gốc rồi vẽ lại thành đường cong lượn sóng từ gốc lên ngọn.
+// phase 0..TAIL_STEPS-1 là một vòng vẫy.
+export const TAIL_STEPS = 24;
+function wagTail(g, phase) {
+  if (phase == null) return;
+  for (let y = 40; y <= 51; y++) for (let x = 48; x < S; x++) if (g[y][x] === '#') g[y][x] = '.';
+  const bx = 51.5, by = 51.5, dx = 6.5, dy = -10.5;          // gốc và hướng tới ngọn
+  const len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len; // pháp tuyến để uốn
+  const a = phase / TAIL_STEPS * Math.PI * 2;
+  for (let k = 0; k <= 60; k++) {
+    const t = k / 60;
+    const bend = 3.6 * t * Math.sin(a - t * Math.PI * 1.3);   // sóng chạy dọc thân đuôi
+    const cx = bx + dx * t + nx * bend, cy = by + dy * t + ny * bend;
+    const r = 2.3 - 1.1 * t;
+    for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++)
+      for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++)
+        if ((x + .5 - cx) ** 2 + (y + .5 - cy) ** 2 <= r * r) put(g, x, y, '#');
+  }
 }
 
-function sitting({ tail = 0, eyes = 'open', mouth = null, paw = null } = {}) {
+function sitting({ tail = null, eyes = 'open', mouth = null, paw = null } = {}) {
   const g = grid();
-  wagTail(g, [0, 2, 4, 2, 0, -2][tail] ?? 0);
+  wagTail(g, tail);
   setEyes(g, eyes);
   if (mouth === 'yawn') {
     fill(g, 33, 36, 33, 'M'); fill(g, 32, 37, 34, 'M'); fill(g, 32, 37, 35, 'M'); fill(g, 34, 35, 35, 'P');
@@ -162,7 +174,7 @@ function toSvg(g, size, cls = '') {
 
 const FRAMES = {
   idle: sitting(),
-  happy: sitting({ eyes: 'happy', tail: 2 }),
+  happy: sitting({ eyes: 'happy' }),
   sleep: sleeping(),
 };
 const cache = new Map();
@@ -180,7 +192,7 @@ const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
 let lastPoke = Date.now();
 ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { lastPoke = Date.now(); }, { passive: true }));
 
-const TAIL_LOOP = [0, 1, 2, 3, 4, 5];
+const TAIL_LOOP = Array.from({ length: TAIL_STEPS }, (_, i) => i);
 
 function animate(el) {
   if (el.dataset.on) return;
@@ -188,7 +200,7 @@ function animate(el) {
   const size = Number(el.dataset.size) || 96;
   const happy = el.dataset.mode === 'happy';
   let state = el.dataset.mode === 'sleep' ? 'sleep' : 'idle';
-  let t = 0, act = 0, nextAct = rand(25, 50), nextBlink = rand(12, 25), bored = 0, shown = '';
+  let f = 0, t = 0, redraw = null, act = 0, nextAct = rand(25, 50), nextBlink = rand(12, 25), bored = 0, shown = '';
 
   const draw = (key, make) => {
     if (key === shown) return;
@@ -205,8 +217,11 @@ function animate(el) {
 
   const tick = () => {
     if (!el.isConnected) { clearInterval(timer); return; }
+    // đuôi chạy mỗi 80ms (24 khung một vòng), các động tác khác mỗi 160ms
+    f++;
+    const tail = TAIL_LOOP[(happy ? f * 2 : f) % TAIL_LOOP.length];
+    if (f % 2) { if (redraw && state !== 'sleep') redraw(tail); return; }
     t++;
-    const tail = TAIL_LOOP[Math.floor(t / (happy ? 1 : 2)) % TAIL_LOOP.length];
     if (state === 'sleep') {
       draw(`sleep${Math.floor(t / 8) % 2}`, () => sleeping(Math.floor(t / 8) % 2));
       return;
@@ -214,27 +229,27 @@ function animate(el) {
     if (state === 'yawn') {
       act++;
       const open = act > 2 && act < 9;
-      draw(`yawn${open}${tail}`, () => sitting({ tail, eyes: 'squeeze', mouth: open ? 'yawn' : null }));
+      (redraw = tl => draw(`yawn${open}${tl}`, () => sitting({ tail: tl, eyes: 'squeeze', mouth: open ? 'yawn' : null })))(tail);
       if (act > 11) { state = bored >= 3 && Date.now() - lastPoke > 20000 ? 'sleep' : 'idle'; nextAct = t + rand(30, 60); }
       return;
     }
     if (state === 'lick') {
       act++;
       const paw = Math.floor(act / 3) % 2;
-      draw(`lick${paw}${tail}`, () => sitting({ tail, eyes: 'closed', mouth: paw ? 'tongue' : null, paw }));
+      (redraw = tl => draw(`lick${paw}${tl}`, () => sitting({ tail: tl, eyes: 'closed', mouth: paw ? 'tongue' : null, paw })))(tail);
       if (act > 18) { state = 'idle'; nextAct = t + rand(30, 60); }
       return;
     }
     if (state === 'pet') {
       act++;
-      draw(`happy${tail}`, () => sitting({ tail, eyes: 'happy' }));
+      (redraw = tl => draw(`happy${tl}`, () => sitting({ tail: tl, eyes: 'happy' })))(tail);
       if (act > 8) state = 'idle';
       return;
     }
     // đứng yên: vẫy đuôi, thỉnh thoảng chớp mắt
     let eyes = happy ? 'happy' : 'open';
     if (!happy && t >= nextBlink) { eyes = 'closed'; if (t > nextBlink) nextBlink = t + rand(15, 30); }
-    draw(`idle${eyes}${tail}`, () => sitting({ tail, eyes }));
+    (redraw = tl => draw(`idle${eyes}${tl}`, () => sitting({ tail: tl, eyes })))(tail);
     // chán thì ngáp, rửa mặt; chán lâu không ai chơi thì ngủ
     if (!happy && t >= nextAct) {
       bored++;
@@ -244,7 +259,7 @@ function animate(el) {
     }
   };
   if (reduced()) return draw(state === 'sleep' ? 'sleep0' : happy ? 'happy' : 'idle', () => (state === 'sleep' ? sleeping() : sitting({ eyes: happy ? 'happy' : 'open' })));
-  const timer = setInterval(tick, 160);
+  const timer = setInterval(tick, 80);
   tick();
 }
 
