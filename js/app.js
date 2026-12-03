@@ -8,6 +8,7 @@ import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
 import { showStrokes } from './stroke.js';
+import { celebrate } from './celebrate.js';
 
 const app = $('#app');
 const ver = $('.ver'); if (ver) ver.textContent = 'v' + (self.APP_VERSION || '?');
@@ -558,6 +559,7 @@ function finishSession() {
     <a class="btn primary wide" href="${back}">Tiếp tục</a>
     ${s.opts.test && pct < s.opts.pass ? `<a class="btn wide" href="#/review">Ôn câu sai</a>` : ''}
   </main>`;
+  if (s.opts.test && pct >= s.opts.pass) setTimeout(() => celebrate(pct), 250);
   session = null;
 }
 
