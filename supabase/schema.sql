@@ -32,6 +32,13 @@ create table if not exists public.user_state (
   updated_at timestamptz not null default now()
 );
 
+-- Quyền đọc/ghi cho người đã đăng nhập (dự án Supabase mới không tự cấp nữa).
+-- RLS bên dưới vẫn giới hạn mỗi người chỉ thấy gia đình mình.
+grant usage on schema public to anon, authenticated;
+grant select on public.families to authenticated;
+grant select on public.profiles to authenticated;
+grant select, insert, update, delete on public.user_state to authenticated;
+
 alter table public.families enable row level security;
 alter table public.profiles enable row level security;
 alter table public.user_state enable row level security;
