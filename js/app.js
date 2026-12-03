@@ -60,10 +60,10 @@ const NAV = [
   ['#/dict', '🔎', 'Tra từ'],
   ['#/review', '🔁', 'Ôn tập'],
   ['#/rank', '🏆', 'Xếp hạng'],
-  ['#/profile', '🐱', 'Hồ sơ'],
+  ['#/profile', null, 'Hồ sơ'],
 ];
 const bottomNav = active => `<nav class="bottomnav">${NAV.map(([h, i, t]) =>
-  `<a href="${h}" class="${h === active ? 'on' : ''}"><span>${i}</span>${t}${h === '#/review' && store.dueItems().length ? `<b class="badge">${store.dueItems().length}</b>` : ''}</a>`).join('')}</nav>`;
+  `<a href="${h}" class="${h === active ? 'on' : ''}">${i ? `<span>${i}</span>` : `<span class="navcat">${catSvg('idle', 26)}</span>`}${t}${h === '#/review' && store.dueItems().length ? `<b class="badge">${store.dueItems().length}</b>` : ''}</a>`).join('')}</nav>`;
 
 const page = (active, body) => {
   app.innerHTML = `${topBar()}<main class="page">${body}</main>${bottomNav(active)}`;

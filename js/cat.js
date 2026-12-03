@@ -118,8 +118,8 @@ function sitting({ tail = 0, eyes = 'open', mouth = null, paw = null } = {}) {
   if (paw !== null) {
     // chân trước giơ lên cạnh má, nối xuống thân
     const t = paw === 0 ? 24 : 28;
-    fill(g, 12, 16, t); for (let y = t + 1; y <= t + 5; y++) fill(g, 11, 17, y); fill(g, 12, 17, t + 6);
-    for (let k = 0; k <= 10; k++) { const x = 14 + Math.round(k * 0.9), y = t + 7 + k; fill(g, x, x + 3, y); }
+    fill(g, 11, 17, t - 1); for (let y = t; y <= t + 6; y++) fill(g, 9, 19, y); fill(g, 10, 19, t + 7);
+    for (let k = 0; k <= 10; k++) { const x = 11 + Math.round(k * 0.9), y = t + 8 + k; fill(g, x, x + 7, y); }
   }
   return g;
 }
