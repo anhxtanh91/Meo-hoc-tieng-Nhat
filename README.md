@@ -16,7 +16,7 @@ Chưa làm bước này thì app vẫn chạy ở chế độ học thử, tiế
 1. Vào https://supabase.com, đăng ký rồi bấm **New project**. Đặt tên tùy ý, chọn vùng Singapore cho nhanh.
 2. Mở **SQL Editor**, dán toàn bộ nội dung file `supabase/schema.sql` rồi bấm **Run**.
 3. Mở **Authentication > Sign In / Providers > Email**. Nên tắt **Confirm email** cho cả nhà đăng ký nhanh (bật thì mỗi người phải bấm link trong email trước khi đăng nhập).
-4. Mở **Project Settings > API**, chép **Project URL** và khóa **anon public** vào `js/config.js`.
+4. Mở **Project Settings > API**, chép **Project URL** (dạng https://<mã-dự-án>.supabase.co) và khóa **Publishable key** (sb_publishable_..., trước đây gọi là anon public) vào `js/config.js`.
 5. Mở **Authentication > URL Configuration**, điền **Site URL** là địa chỉ GitHub Pages của app.
 6. Người đầu tiên đăng ký (để trống ô mã mời) là chủ nhà. Vào **Hồ sơ** để lấy mã mời gửi người thân.
 
