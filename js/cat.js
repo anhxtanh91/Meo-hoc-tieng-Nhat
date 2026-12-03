@@ -1,4 +1,4 @@
-import { BREEDS, fromBlack } from './breeds.js';
+import { BREEDS, fromBlack, pawHit } from './breeds.js';
 // Chú mèo đen pixel lấy từ ảnh mẫu (lưới 64x64), ghép thêm các động tác:
 // vẫy đuôi, chớp mắt, ngáp, liếm chân rửa mặt, nằm ngủ, cười.
 const S = 64;
@@ -130,9 +130,7 @@ function sitting({ tail = null, eyes = 'open', mouth = null, paw = null } = {}) 
   if (mouth === 'tongue') { fill(g, 34, 35, 34, 'P'); fill(g, 34, 35, 35, 'P'); put(g, 34, 36, 'P'); }
   if (paw !== null) {
     // chân trước giơ lên cạnh má, nối xuống thân
-    const t = paw === 0 ? 24 : 28;
-    fill(g, 11, 17, t - 1); for (let y = t; y <= t + 6; y++) fill(g, 9, 19, y); fill(g, 10, 19, t + 7);
-    for (let k = 0; k <= 10; k++) { const x = 11 + Math.round(k * 0.9), y = t + 8 + k; fill(g, x, x + 7, y); }
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (pawHit(x, y, paw)) g[y][x] = '#';
     // chân trước bên trái đã giơ lên nên bỏ bàn chân dưới đất
     for (let y = 61; y <= 63; y++) for (let x = 20; x <= 34; x++) g[y][x] = '.';
   }
