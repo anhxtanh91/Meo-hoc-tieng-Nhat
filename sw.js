@@ -1,6 +1,6 @@
 // Lưu sẵn app để học được khi mất mạng.
 // Đổi VERSION mỗi lần cập nhật nội dung để máy người dùng tải bản mới.
-const VERSION = 'meo-hoc-v8';
+const VERSION = 'meo-hoc-v9';
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/app.js', 'js/store.js', 'js/backend.js', 'js/config.js', 'js/exercises.js',
@@ -10,7 +10,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
@@ -26,7 +26,7 @@ self.addEventListener('fetch', e => {
   if (url.hostname.endsWith('supabase.co')) return;
   // File của app: lấy bản mới khi có mạng, mất mạng thì dùng bản đã lưu
   if (url.origin === location.origin) {
-    e.respondWith(fetch(e.request)
+    e.respondWith(fetch(e.request, { cache: 'no-cache' })
       .then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
     return;
