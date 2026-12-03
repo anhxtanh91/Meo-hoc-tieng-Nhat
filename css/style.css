@@ -306,3 +306,13 @@ a.tab { text-align: center; text-decoration: none; color: var(--ink); }
 .dict .dk { font-size: 2rem; line-height: 1; width: 44px; text-align: center; }
 .dict .src { font-size: .7rem; white-space: nowrap; background: #fff; }
 .dict li.empty { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+
+/* Chọn mèo đại diện */
+.catpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; margin-top: 10px; }
+.catopt { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; font: inherit; color: var(--ink);
+  background: var(--paper); border: 2px solid var(--line); border-radius: 14px; cursor: pointer; text-align: center; }
+.catopt b { font-size: .8rem; line-height: 1.2; }
+.catopt small { font-size: .7rem; color: var(--muted); line-height: 1.2; }
+.catopt.on { border: 3px solid var(--primary); background: #fff1e0; }
+.catopt.locked { cursor: default; }
+.catopt.locked svg { filter: grayscale(1) brightness(.6); opacity: .45; }

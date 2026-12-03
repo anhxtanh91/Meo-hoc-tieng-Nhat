@@ -4,7 +4,7 @@ import { kanaLessons } from '../data/kana.js';
 import { lessons } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
 import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak } from './speech.js';
-import { catSvg, catLive, startCats } from './cat.js';
+import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
 
@@ -27,6 +27,18 @@ const STAGES = [
 ];
 
 const needFor = n => n.test ? PASS.stageTest : n.kana ? PASS.kanaTest : PASS.lessonTest;
+// Mèo thưởng: mở khoá khi đạt mốc học
+const stagePassed = id => store.passed(`${id}:test`, PASS.stageTest);
+const CAT_UNLOCK = {
+  british: ['Qua kiểm tra Bảng chữ cái', () => stagePassed('S0')],
+  russian: ['Qua kiểm tra chặng 1 (Bài 1–5)', () => stagePassed('S1')],
+  mau: ['Qua kiểm tra chặng 2 (Bài 6–10)', () => stagePassed('S2')],
+  siamese: ['Học đủ 30 ngày', () => Object.keys(store.get().days || {}).length >= 30],
+};
+const catOpen = id => !CAT_UNLOCK[id] || CAT_UNLOCK[id][1]();
+const openCats = () => Object.keys(SKINS).filter(catOpen);
+const applySkin = () => setSkin(catOpen(store.get().cat) ? store.get().cat : 'black');
+
 const nodeDone = n => store.passed(`${n.id}:test`, needFor(n));
 // Mỗi mục vào thẳng được: bài đầu của bảng chữ và bài 1 luôn mở
 const nodeUnlocked = i => i === 0 || PATH[i].id === 'S0' || PATH[i].id === '1' || nodeDone(PATH[i - 1]);
@@ -490,6 +502,7 @@ function finishSession() {
   stopSpeaking();
   const pct = s.scored ? Math.round(s.right / s.scored * 100) : 100;
   let xp = 0, fish = 0, title = '', mood = 'happy', extra = '';
+  const catsBefore = openCats();
   if (s.opts.review) {
     xp = s.right; title = 'Ôn tập xong!';
   } else if (s.opts.test) {
@@ -505,6 +518,8 @@ function finishSession() {
     xp = 10 + (pct === 100 ? 5 : 0); fish = 1;
     title = pct === 100 ? 'Hoàn hảo!' : 'Xong phần này!';
   }
+  const newCats = openCats().filter(id => !catsBefore.includes(id));
+  if (newCats.length) extra += `<br>🎁 Phần thưởng: ${newCats.map(id => `<b>${SKINS[id].name}</b>`).join(', ')}! Vào Hồ sơ để đổi mèo.`;
   const beforeGoal = store.todayXp() >= store.get().goal;
   store.addXp(xp, fish);
   const nowGoal = store.todayXp() >= store.get().goal;
@@ -568,7 +583,7 @@ async function viewRank() {
   rows.sort((a, b) => b.week - a.week);
   if (!$('#board')) return;
   $('#board').innerHTML = `<ol class="board">${rows.map((r, i) => `<li class="${r.me ? 'me' : ''}">
-      <span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${catSvg(i === 0 ? 'happy' : 'idle', 32)}
+      <span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${r.me ? catSvg(i === 0 ? 'happy' : 'idle', 32) : catPreview('black', 32)}
       <span class="nm">${esc(r.name)}${r.me ? ' (bạn)' : ''}</span><span class="st">🔥 ${r.streak}</span><b>${r.week} ⭐</b></li>`).join('')}</ol>
     ${backend.currentUser() ? '' : `<p class="muted small">${backend.configured() ? 'Đăng nhập để thi đua cùng cả nhà.' : 'Bảng xếp hạng gia đình hoạt động khi app được nối với máy chủ Supabase.'}</p>`}`;
 }
@@ -616,6 +631,14 @@ async function viewProfile() {
   const s = store.get();
   const u = backend.currentUser();
   page('#/profile', `<h1>Hồ sơ</h1>
+    <section class="card"><h3>Mèo của bạn</h3>
+      <p class="small muted">Chọn bộ lông cho mèo đại diện. Mèo có ổ khoá sẽ được thưởng khi bạn học tới mốc.</p>
+      <div class="catpick">${Object.entries(SKINS).map(([id, k]) => {
+        const open = catOpen(id), on = (s.cat || 'black') === id;
+        return `<button class="catopt ${on ? 'on' : ''} ${open ? '' : 'locked'}" data-cat="${id}" ${open ? '' : 'disabled'}>
+          ${catPreview(id, 64)}<b>${k.name}</b>${open ? (on ? '<small>Đang dùng</small>' : '') : `<small>🔒 ${CAT_UNLOCK[id][0]}</small>`}</button>`;
+      }).join('')}</div>
+    </section>
     <form class="card form" id="pf">
       <label>Tên hiển thị<input name="name" value="${esc(s.name)}" maxlength="24" required></label>
       <fieldset class="goals"><legend>Mục tiêu mỗi ngày</legend>${goalOptions(s.goal)}</fieldset>
@@ -649,6 +672,10 @@ async function viewProfile() {
     toast(p === 'granted' ? 'Đã bật thông báo' : 'Bạn chưa cho phép thông báo');
     viewProfile();
   };
+  document.querySelectorAll('.catopt:not([disabled])').forEach(b => b.onclick = () => {
+    store.update(st => { st.cat = b.dataset.cat; st.updatedAt = Date.now(); });
+    toast(`Đã đổi sang ${SKINS[b.dataset.cat].name}`); viewProfile();
+  });
   const reset = $('#reset');
   reset.onclick = () => {
     if (!reset.dataset.sure) { reset.dataset.sure = '1'; reset.textContent = 'Bấm lần nữa để xóa hẳn'; return; }
@@ -713,6 +740,7 @@ document.addEventListener('click', e => {
 
 // Cập nhật thanh trên cùng khi điểm thay đổi
 store.subscribe(() => {
+  applySkin();
   const bar = app.querySelector('.topbar');
   if (bar) bar.outerHTML = topBar();
 });
@@ -720,6 +748,7 @@ store.subscribe(() => {
 window.addEventListener('hashchange', route);
 
 (async () => {
+  applySkin();
   app.innerHTML = `<main class="page center loading">${catSvg('idle', 96)}<p>Mèo đang chuẩn bị...</p></main>`;
   await backend.init();
   if (store.applyFreezes()) toast('Hôm qua bạn lỡ học, Mèo đã dùng 1 🧊 để giữ chuỗi!', 4000);

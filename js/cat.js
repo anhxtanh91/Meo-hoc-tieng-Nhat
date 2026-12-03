@@ -158,21 +158,69 @@ function sleeping(breath = 0) {
 }
 
 // ---------- Vẽ ra SVG (gộp các điểm liền nhau cùng màu) ----------
-function toSvg(g, size, cls = '') {
+// ---------- Bộ lông ----------
+// Mỗi bộ lông tô lại các điểm '#' của mèo theo vùng (mặt, ngực, đuôi...) và đổi màu mắt, tai.
+const CX = 34.5;
+const isTail = (x, y) => x >= 47 && y >= 38 && y <= 53;
+const isMuzzle = (x, y) => y >= 31 && y <= 39 && Math.abs(x - CX) <= Math.min(7, (y - 28) * 1.1);
+const isChest = (x, y) => y >= 39 && y <= 58 && ((x - CX) / 6.5) ** 2 + ((y - 47) / 10) ** 2 <= 1;
+const isPaws = (x, y) => y >= 60;
+const isEarTip = (x, y) => y <= 13;
+const stripe = (x, y) => (isTail(x, y) ? y % 3 === 0
+  : y < 27 ? (y >= 15 && y <= 22 && [31, 34, 37].includes(x)) || ((x < 25 || x > 44) && y % 4 === 0)
+  : (y + Math.floor(x / 7)) % 5 === 0);
+export const SKINS = {
+  black:   { name: 'Mèo đen', fur: () => '#0b0a0d' },
+  white:   { name: 'Mèo trắng', line: '#a59d90', ear: '#ffb3c1', eye: '#7cc3f0', eyeDark: '#3f84b8', fur: () => '#f7f4ee' },
+  tabby:   { name: 'Mèo mướp', line: '#2b231a', fur: (x, y) => (stripe(x, y) ? '#4a3d2e' : isMuzzle(x, y) || isChest(x, y) ? '#c2b39b' : '#8d7b62') },
+  orange:  { name: 'Mèo cam trắng', line: '#7a4417', ear: '#ffb3a1',
+    fur: (x, y) => (isMuzzle(x, y) || isChest(x, y) || isPaws(x, y) ? '#fbf6ec' : stripe(x, y) ? '#c96f26' : '#f0a04b') },
+  calico:  { name: 'Mèo tam thể', line: '#5c534b', ear: '#ffb3c1',
+    fur: (x, y) => (isTail(x, y) || (x > 38 && y < 26 && !isMuzzle(x, y)) || (x < 29 && y > 50) ? '#1d1a1f'
+      : (x < 31 && y < 27 && !isMuzzle(x, y)) || (x > 37 && y > 42 && y < 58) ? '#e8933f' : '#fbf6ec') },
+  // Mèo thưởng: mở khoá theo tiến độ học
+  british: { name: 'Mèo Anh lông ngắn', reward: true, line: '#3b434e', eye: '#f2a03d', eyeDark: '#b0651c', fur: (x, y) => (isMuzzle(x, y) ? '#909aa8' : '#7b8696') },
+  russian: { name: 'Mèo Nga mắt xanh', reward: true, line: '#26394b', eye: '#8be37a', eyeDark: '#3f9a3a', fur: (x, y) => (isMuzzle(x, y) || isChest(x, y) ? '#6d89a2' : '#5d7891') },
+  mau:     { name: 'Mèo Ai Cập', reward: true, line: '#433b30', eye: '#a6dc5e', eyeDark: '#5f9a2c',
+    fur: (x, y) => (y < 27 ? (y >= 15 && y <= 22 && [31, 34, 37].includes(x) ? '#433b30' : '#cfc6b3')
+      : x % 5 < 2 && y % 5 < 2 && (Math.floor(x / 5) + Math.floor(y / 5)) % 2 && !isMuzzle(x, y) ? '#433b30'
+      : isTail(x, y) && y % 3 === 0 ? '#433b30' : '#cfc6b3') },
+  siamese: { name: 'Mèo Xiêm', reward: true, line: '#4a3426', eye: '#5fb0ee', eyeDark: '#2f72ad',
+    fur: (x, y) => (isEarTip(x, y) || isTail(x, y) || isPaws(x, y) || ((x - CX) / 9.5) ** 2 + ((y - 32) / 7) ** 2 <= 1 ? '#4f3727' : '#f1e5cd') },
+};
+let skin = 'black';
+export const setSkin = id => { skin = SKINS[id] ? id : 'black'; };
+export const getSkin = () => skin;
+
+const colorAt = (g, x, y, sk) => {
+  const c = g[y][x];
+  if (c !== '#') return c === 'W' ? sk.ear || COLORS.W : c === 'Y' ? sk.eye || COLORS.Y : c === 'o' ? sk.eyeDark || COLORS.o : COLORS[c];
+  if (sk.line) {
+    const empty = (xx, yy) => !COLORS[(g[yy] || [])[xx]];
+    if (empty(x - 1, y) || empty(x + 1, y) || empty(x, y - 1) || empty(x, y + 1)) return sk.line;
+  }
+  return sk.fur(x, y);
+};
+
+function toSvg(g, size, cls = '', id = skin) {
+  const sk = SKINS[id] || SKINS.black;
   let rects = '';
   g.forEach((row, y) => {
     let x = 0;
     while (x < S) {
-      const c = row[x];
-      if (!COLORS[c]) { x++; continue; }
+      if (!COLORS[row[x]]) { x++; continue; }
+      const col = colorAt(g, x, y, sk);
       let w = 1;
-      while (x + w < S && row[x + w] === c) w++;
-      rects += `<rect x="${x}" y="${y}" width="${w}" height="1.04" fill="${COLORS[c]}"/>`;
+      while (x + w < S && COLORS[row[x + w]] && colorAt(g, x + w, y, sk) === col) w++;
+      rects += `<rect x="${x}" y="${y}" width="${w}" height="1.04" fill="${col}"/>`;
       x += w;
     }
   });
   return `<svg class="cat ${cls}" viewBox="2 2 62 62" width="${size}" height="${size}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
+
+// Ảnh xem trước của một bộ lông (dùng trong mục chọn mèo)
+export const catPreview = (id, size = 64) => toSvg(FRAMES.idle, size, '', id);
 
 const FRAMES = {
   idle: sitting(),
@@ -205,6 +253,7 @@ function animate(el) {
   let f = 0, t = 0, redraw = null, act = 0, nextAct = rand(25, 50), nextBlink = rand(12, 25), bored = 0, shown = '';
 
   const draw = (key, make) => {
+    key += '|' + skin;
     if (key === shown) return;
     shown = key;
     el.innerHTML = toSvg(frame(key, make), size) + (state === 'sleep' ? '<span class="zzz"><em>z</em><b>z</b><i>Z</i></span>' : '');
@@ -272,4 +321,4 @@ export const startCats = (root = document.body) => {
   scan();
 };
 
-export const CAT_FRAMES = { sitting, sleeping, COLORS, S };
+export const CAT_FRAMES = { sitting, sleeping, COLORS, S, toSvg };

@@ -8,6 +8,7 @@ const fresh = () => ({
   name: '',
   goal: 20,            // điểm kinh nghiệm cần đạt mỗi ngày
   reminder: '20:00',
+  cat: 'black',        // bộ lông mèo đại diện
   xp: 0,
   fish: 0,             // cá khô: tiền trong app, dùng mua "đông lạnh chuỗi"
   freezes: 0,
@@ -130,6 +131,7 @@ export const merge = (a, b) => {
   m.name = newer.name || a.name || b.name;
   m.goal = newer.goal;
   m.reminder = newer.reminder;
+  m.cat = newer.cat || a.cat || b.cat || 'black';
   m.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return m;
 };
