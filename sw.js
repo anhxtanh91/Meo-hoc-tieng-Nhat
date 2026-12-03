@@ -5,7 +5,7 @@ const VERSION = 'meo-hoc-' + self.APP_VERSION;
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/app.js', 'js/store.js', 'js/backend.js', 'js/config.js', 'js/exercises.js',
-  'js/speech.js', 'js/cat.js', 'js/util.js', 'js/dict.js', 'js/version.js',
+  'js/speech.js', 'js/cat.js', 'js/util.js', 'js/dict.js', 'js/version.js', 'js/breeds.js',
   'data/kana.js', 'data/lessons.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
