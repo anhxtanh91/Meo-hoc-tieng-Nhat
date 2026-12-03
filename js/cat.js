@@ -168,12 +168,12 @@ const FRAMES = {
 const cache = new Map();
 const frame = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 
-// Mèo tĩnh: dùng ở thanh trên, thông báo đúng sai, bảng xếp hạng
-export const catSvg = (mood = 'idle', size = 64) => toSvg(FRAMES[mood] || FRAMES.idle, size);
-
 // Mèo động: chèn vào trang, tự chạy khi xuất hiện
 export const catLive = (size = 96, mode = 'idle') =>
   `<span class="cat-live ${mode}" data-size="${size}" data-mode="${mode}" role="img" aria-label="Chú mèo đen">${toSvg(FRAMES[mode === 'sleep' ? 'sleep' : mode] || FRAMES.idle, size)}</span>`;
+
+// Mọi chú mèo nhỏ (thanh trên, thông báo, bảng xếp hạng) cũng cử động
+export const catSvg = (mood = 'idle', size = 64) => catLive(size, mood);
 
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const rand = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
