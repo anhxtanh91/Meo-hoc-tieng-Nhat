@@ -7,6 +7,7 @@ import { n5s2 } from './n5-2.js';
 import { n5s3 } from './n5-3.js';
 import { n5s4 } from './n5-4.js';
 import { n5s5 } from './n5-5.js';
+import { n4s6 } from './n4-6.js';
 
 const base = [
 {
@@ -400,7 +401,7 @@ const base = [
 },
 ];
 
-export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5];
+export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6];
 
 // Mỗi chặng 5 bài, có bài kiểm tra chặng. Chặng 1–5 là N5 (bài 1–25), chặng 6–10 là N4 (bài 26–50).
 export const stages = [

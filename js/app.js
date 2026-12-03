@@ -187,10 +187,13 @@ function viewHub() {
   const due = store.dueItems().length;
   const kanaNodes = PATH.filter(n => n.kana);
   const kanaDone = kanaNodes.filter(nodeDone).length;
+  const n4Count = lessons.filter(l => l.stage > 5).length;
+  const n4Done = lessons.filter(l => l.stage > 5 && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
   const n5Done = lessons.filter(l => l.stage <= 5 && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
   // Học tiếp: mục N5 nếu đã bắt đầu hoặc đã qua chặng 0, không thì bảng chữ
   const startedN5 = Object.keys(s.done).some(k => /^\d/.test(k)) || nodeDone(PATH.find(n => n.id === 'S0'));
-  const sec = startedN5 ? 'n5' : 'kana';
+  const n5Finished = nodeDone(PATH.find(n => n.id === 'S5') || {});
+  const sec = n5Finished && stageIdsOf('N4').length ? 'n4' : startedN5 ? 'n5' : 'kana';
   const next = PATH[currentIndex(sec)];
   const tile = (href, icon, title, sub, extra = '') =>
     `<a class="tile-link ${extra}" href="${href}"><span class="ti">${icon}</span><b>${title}</b><small>${sub}</small></a>`;
@@ -201,7 +204,7 @@ function viewHub() {
     <section class="hub">
       ${tile('#/kana', 'あ', 'Bảng chữ cái', `Hiragana, Katakana · ${kanaDone}/${kanaNodes.length} bài`)}
       ${tile('#/n5', 'N5', 'N5', `Bài 1–25 · đã qua ${n5Done}/25`, 'lvl5')}
-      ${tile('#/n4', 'N4', 'N4', 'Bài 26–50 · sắp có', 'lvl4')}
+      ${tile('#/n4', 'N4', 'N4', n4Count ? `Bài 26–50 · đã qua ${n4Done}/25` : 'Bài 26–50 · sắp có', 'lvl4')}
       ${tile('#/dict', '🔎', 'Tra từ', `${entryCount()} từ và kanji`)}
       ${tile('#/review', '🔁', 'Ôn tập', due ? `${due} mục cần ôn hôm nay` : 'Không có mục cần ôn', due ? 'hot' : '')}
       ${tile('#/progress', '📅', 'Tiến độ', `🔥 ${store.streak()} ngày · ⭐ ${s.xp}`)}
@@ -271,7 +274,9 @@ function viewN5() {
 
 function viewN4() {
   if (stageIdsOf('N4').length) {
-    page('#/', sectionHead('N4', 'Bài 26–50') + pathHtml(stageIdsOf('N4'), 'n4'));
+    const n4n = lessons.filter(l => l.stage > 5).length;
+    page('#/', sectionHead('N4', 'Bài 26–50') + pathHtml(stageIdsOf('N4'), 'n4')
+      + (n4n < 25 ? `<section class="card muted small center">Bài ${26 + n4n}–50 đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
     setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
     return;
   }
@@ -614,11 +619,11 @@ async function viewRank() {
 // ---------- Tiến độ ----------
 function viewProgress() {
   const s = store.get();
-  const lessonsPassed = lessons.filter(l => store.passed(`${l.id}:test`, PASS.lessonTest)).length;
+  const passedIn = f => lessons.filter(l => f(l) && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
   const words = lessons.filter(l => store.isDone(`${l.id}:vocab`)).reduce((a, l) => a + l.vocab.length, 0);
   const kanji = lessons.filter(l => store.isDone(`${l.id}:kanji`)).reduce((a, l) => a + l.kanji.length, 0);
   const kana = kanaLessons.filter(l => store.isDone(`${l.id}:learn`)).reduce((a, l) => a + l.chars.length, 0);
-  const n5 = Math.round(lessonsPassed / 25 * 100);
+  const n5 = Math.round(passedIn(l => l.stage <= 5) / 25 * 100), n4 = Math.round(passedIn(l => l.stage > 5) / 25 * 100);
   // Lịch 16 tuần, mỗi cột một tuần
   const weeks = 16;
   const start = addDays(weekStart(), -7 * (weeks - 1));
@@ -641,7 +646,7 @@ function viewProgress() {
     </section>
     <section class="card"><h3>Lộ trình JLPT</h3>
       <div class="lvl"><span>N5 (bài 1–25)</span><div class="bar"><i style="width:${n5}%"></i></div><b>${n5}%</b></div>
-      <div class="lvl"><span>N4 (bài 26–50)</span><div class="bar"><i style="width:0%"></i></div><b>0%</b></div>
+      <div class="lvl"><span>N4 (bài 26–50)</span><div class="bar"><i style="width:${n4}%"></i></div><b>${n4}%</b></div>
     </section>
     <section class="card"><h3>Lịch học 16 tuần</h3>
       <div class="heat">${cells}</div>
