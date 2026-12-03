@@ -10,6 +10,9 @@ let pushTimer = null;
 
 export const configured = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 export const currentUser = () => user;
+// Chủ nhà (người tạo nhà) được mở sẵn mọi mèo
+let owner = false;
+export const isOwner = () => !!user && owner;
 
 const client = async () => {
   if (sb) return sb;
@@ -85,6 +88,7 @@ export const signOut = async () => {
   if (user) await push().catch(() => {});
   await c.auth.signOut();
   user = null;
+  owner = false;
 };
 
 // Lấy trạng thái trên máy chủ, gộp với máy này rồi đẩy ngược lên
@@ -93,8 +97,9 @@ export const pull = async () => {
   const c = await client();
   const [{ data: row }, { data: prof }] = await Promise.all([
     c.from('user_state').select('state').eq('user_id', user.id).maybeSingle(),
-    c.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
+    c.from('profiles').select('display_name, is_owner').eq('id', user.id).maybeSingle(),
   ]);
+  owner = !!prof?.is_owner;
   const merged = row?.state ? store.merge(store.get(), row.state) : store.get();
   if (!merged.name && prof?.display_name) merged.name = prof.display_name;
   store.replace(merged);

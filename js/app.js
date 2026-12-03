@@ -38,7 +38,7 @@ const CAT_UNLOCK = {
   mau: ['Qua kiểm tra chặng 2 (Bài 6–10)', () => stagePassed('S2')],
   siamese: ['Học đủ 30 ngày', () => Object.keys(store.get().days || {}).length >= 30],
 };
-const catOpen = id => !CAT_UNLOCK[id] || CAT_UNLOCK[id][1]();
+const catOpen = id => !CAT_UNLOCK[id] || backend.isOwner() || CAT_UNLOCK[id][1]();
 const openCats = () => Object.keys(SKINS).filter(catOpen);
 const applySkin = () => setSkin(catOpen(store.get().cat) ? store.get().cat : 'black');
 
