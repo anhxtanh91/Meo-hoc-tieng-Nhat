@@ -9,6 +9,7 @@ import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
 
 const app = $('#app');
+const ver = $('.ver'); if (ver) ver.textContent = 'v' + (self.APP_VERSION || '?');
 const GUEST_KEY = 'meo-hoc-tieng-nhat:guest';
 const isGuest = () => { try { return localStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
 const setGuest = v => { try { v ? localStorage.setItem(GUEST_KEY, '1') : localStorage.removeItem(GUEST_KEY); } catch { /* bỏ qua */ } };
