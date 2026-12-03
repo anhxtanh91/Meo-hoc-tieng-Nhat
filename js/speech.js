@@ -105,8 +105,17 @@ export const listenOnce = (maxMs = 10000) => new Promise((resolve, reject) => {
     rec = null;
     err ? reject(new Error(err)) : resolve(t || heard || '');
   };
-  const timer = setTimeout(() => finish(heard), maxMs);
-  if (A) { window.__meoListenResult = t => finish(t); A.listen(); return; }
+  // App Android mở khung nghe của Google: cho người học nhiều thời gian hơn
+  const timer = setTimeout(() => finish(heard), A ? 60000 : maxMs);
+  if (A) {
+    window.__meoListenResult = t => {
+      const m = /^__err:(\d+)$/.exec(t || '');
+      if (m) { lastListenError = 'android-' + m[1]; return finish(''); }
+      finish(t);
+    };
+    A.listen();
+    return;
+  }
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) return finish('', 'unsupported');
   try { rec && rec.abort(); } catch { }

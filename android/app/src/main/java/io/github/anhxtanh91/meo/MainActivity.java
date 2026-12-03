@@ -104,7 +104,33 @@ public class MainActivity extends Activity {
     js("window.__meoListenResult&&window.__meoListenResult(" + JSONObject.quote(text == null ? "" : text) + ")");
   }
 
+  static final int REQ_SPEECH = 7;
+
+  // Cách chính: mở khung nghe giọng của Google (tự xin quyền micro, hỗ trợ tiếng Nhật tốt nhất).
+  // Máy không có khung này thì dùng SpeechRecognizer chạy ngầm.
   void startListen() {
+    Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP");
+    i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "ja-JP");
+    i.putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, true);
+    i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Đọc to câu tiếng Nhật");
+    i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+    try { startActivityForResult(i, REQ_SPEECH); }
+    catch (Exception e) { startListenQuiet(); }
+  }
+
+  @Override
+  protected void onActivityResult(int code, int result, Intent data) {
+    super.onActivityResult(code, result, data);
+    if (code != REQ_SPEECH) return;
+    if (result == RESULT_OK && data != null) {
+      ArrayList<String> list = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+      sendHeard(list != null && !list.isEmpty() ? list.get(0) : "");
+    } else sendHeard("");
+  }
+
+  void startListenQuiet() {
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       pendingListen = true;
       requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, 1);
@@ -118,7 +144,7 @@ public class MainActivity extends Activity {
           ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
           sendHeard(list != null && !list.isEmpty() ? list.get(0) : "");
         }
-        @Override public void onError(int error) { sendHeard(""); }
+        @Override public void onError(int error) { sendHeard("__err:" + error); }
         @Override public void onReadyForSpeech(Bundle p) { }
         @Override public void onBeginningOfSpeech() { }
         @Override public void onRmsChanged(float v) { }
@@ -132,6 +158,7 @@ public class MainActivity extends Activity {
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
     i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP");
     i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+    rec.cancel();
     rec.startListening(i);
   }
 
@@ -140,7 +167,7 @@ public class MainActivity extends Activity {
     super.onRequestPermissionsResult(code, perms, res);
     if (!pendingListen) return;
     pendingListen = false;
-    if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) startListen();
+    if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) startListenQuiet();
     else sendHeard("");
   }
 
@@ -163,7 +190,13 @@ public class MainActivity extends Activity {
     public void stop() { if (ttsReady) tts.stop(); }
 
     @JavascriptInterface
-    public boolean canListen() { return SpeechRecognizer.isRecognitionAvailable(MainActivity.this); }
+    public boolean canListen() {
+      return SpeechRecognizer.isRecognitionAvailable(MainActivity.this)
+        || !getPackageManager().queryIntentActivities(new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isEmpty();
+    }
+
+    @JavascriptInterface
+    public int version() { return 2; }
 
     @JavascriptInterface
     public void listen() { runOnUiThread(MainActivity.this::startListen); }
