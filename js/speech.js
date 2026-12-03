@@ -13,10 +13,19 @@ if ('speechSynthesis' in window) {
   speechSynthesis.onvoiceschanged = () => { voice = pickVoice(); };
 }
 
-export const canSpeak = () => 'speechSynthesis' in window;
-export const hasJapaneseVoice = () => !!(voice || pickVoice());
+// Trong app Android: dùng giọng đọc và nhận diện giọng nói của máy qua cầu nối MeoAndroid
+const A = window.MeoAndroid;
+
+export const canSpeak = () => !!A || 'speechSynthesis' in window;
+export const hasJapaneseVoice = () => A ? A.hasTts() : !!(voice || pickVoice());
 
 export const speak = (text, { rate = 0.85, pitch = 1 } = {}) => new Promise(resolve => {
+  if (A) {
+    window.__meoSpeakDone = resolve;
+    A.speak(text.replace(/[＿_]+/g, ' '), rate, pitch);
+    setTimeout(resolve, 1500 + text.length * 260);
+    return;
+  }
   if (!canSpeak()) return resolve();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[＿_]+/g, ' '));
@@ -38,12 +47,13 @@ export const speakLines = async lines => {
   }
 };
 
-export const stopSpeaking = () => { if (canSpeak()) speechSynthesis.cancel(); };
+export const stopSpeaking = () => { if (A) A.stop(); else if (canSpeak()) speechSynthesis.cancel(); };
 
 // Nhận diện giọng nói (chỉ có trên một số trình duyệt, ví dụ Chrome)
-export const canListen = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+export const canListen = () => A ? A.canListen() : !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
 export const listenOnce = () => new Promise((resolve, reject) => {
+  if (A) { window.__meoListenResult = resolve; A.listen(); return; }
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) return reject(new Error('unsupported'));
   const r = new R();

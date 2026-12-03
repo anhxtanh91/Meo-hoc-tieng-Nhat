@@ -1,0 +1,25 @@
+plugins { id 'com.android.application' }
+
+android {
+  namespace 'io.github.anhxtanh91.meo'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'io.github.anhxtanh91.meo'
+    minSdk 24
+    targetSdk 34
+    versionCode((project.findProperty('verCode') ?: '1') as int)
+    versionName(project.findProperty('verName') ?: '1.0')
+  }
+  // Khóa ký app lấy từ GitHub secret (không để trong repo công khai).
+  // Workflow tạo file khóa tạm nếu chưa có secret.
+  signingConfigs {
+    release {
+      storeFile file(System.getenv('MEO_KEYSTORE') ?: 'release.jks')
+      storePassword System.getenv('MEO_KEYSTORE_PASSWORD')
+      keyAlias 'meo'
+      keyPassword System.getenv('MEO_KEYSTORE_PASSWORD')
+    }
+  }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.release } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+}

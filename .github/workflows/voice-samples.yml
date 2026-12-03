@@ -1,0 +1,30 @@
+name: Voice samples
+on:
+  push:
+    branches: [main]
+    paths: ['tools/voice/samples.py', '.github/workflows/voice-samples.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  samples:
+    runs-on: ubuntu-latest
+    services:
+      vv:
+        image: voicevox/voicevox_engine:cpu-latest
+        ports: ['50021:50021']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for engine
+        run: for i in $(seq 1 60); do curl -sf localhost:50021/version && break; sleep 5; done
+      - name: Make samples
+        run: |
+          mkdir -p audio-samples
+          python3 tools/voice/samples.py 2>&1 | tee audio-samples/log.txt
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add audio-samples
+          git commit -m "Giọng mẫu để chọn" || exit 0
+          git pull --rebase origin main && git push
