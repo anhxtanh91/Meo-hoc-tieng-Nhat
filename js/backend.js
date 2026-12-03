@@ -1,0 +1,138 @@
+// Kết nối Supabase: tài khoản, đồng bộ tiến độ, bảng xếp hạng gia đình.
+// Nếu chưa điền config.js, app chạy ở chế độ học thử (chỉ lưu trên máy).
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import * as store from './store.js';
+
+const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm';
+let sb = null;
+let user = null;
+let pushTimer = null;
+
+export const configured = () => !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+export const currentUser = () => user;
+
+const client = async () => {
+  if (sb) return sb;
+  const { createClient } = await import(SDK);
+  sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true } });
+  return sb;
+};
+
+export const init = async () => {
+  if (!configured()) return null;
+  try {
+    const c = await client();
+    const { data } = await c.auth.getSession();
+    user = data.session?.user || null;
+    if (user) await pull();
+  } catch (e) {
+    console.warn('Không kết nối được máy chủ, tạm học ngoại tuyến', e);
+  }
+  store.onChange(schedulePush);
+  return user;
+};
+
+const friendly = e => {
+  const m = String(e?.message || e);
+  if (/Invalid login/i.test(m)) return 'Email hoặc mật khẩu chưa đúng.';
+  if (/already registered/i.test(m)) return 'Email này đã có tài khoản, hãy đăng nhập.';
+  if (/Password should be/i.test(m)) return 'Mật khẩu cần ít nhất 6 ký tự.';
+  if (/Database error saving new user/i.test(m)) return 'Mã mời không đúng.';
+  if (/Email not confirmed/i.test(m)) return 'Hãy mở email và bấm vào đường dẫn xác nhận trước.';
+  return m;
+};
+
+export const checkInvite = async code => {
+  const c = await client();
+  const { data, error } = await c.rpc('check_invite', { code: code.trim().toUpperCase() });
+  if (error) throw new Error(friendly(error));
+  return data; // 'ok' | 'first' | 'bad'
+};
+
+export const signUp = async ({ email, password, name, invite }) => {
+  const c = await client();
+  const status = await checkInvite(invite || '');
+  if (status === 'bad') throw new Error('Mã mời không đúng. Hãy hỏi người trong nhà mã mời mới nhất.');
+  const { data, error } = await c.auth.signUp({
+    email, password,
+    options: { data: { name, invite_code: (invite || '').trim().toUpperCase() } },
+  });
+  if (error) throw new Error(friendly(error));
+  user = data.user;
+  store.update(s => { s.name = name; });
+  if (data.session) await push();
+  return { needsConfirm: !data.session };
+};
+
+export const signIn = async ({ email, password }) => {
+  const c = await client();
+  const { data, error } = await c.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(friendly(error));
+  user = data.user;
+  await pull();
+};
+
+export const signOut = async () => {
+  if (!configured()) return;
+  const c = await client();
+  await c.auth.signOut();
+  user = null;
+};
+
+// Lấy trạng thái trên máy chủ, gộp với máy này rồi đẩy ngược lên
+export const pull = async () => {
+  if (!user) return;
+  const c = await client();
+  const [{ data: row }, { data: prof }] = await Promise.all([
+    c.from('user_state').select('state').eq('user_id', user.id).maybeSingle(),
+    c.from('profiles').select('display_name').eq('id', user.id).maybeSingle(),
+  ]);
+  const merged = row?.state ? store.merge(store.get(), row.state) : store.get();
+  if (!merged.name && prof?.display_name) merged.name = prof.display_name;
+  store.replace(merged);
+  await push();
+};
+
+export const push = async () => {
+  if (!user) return;
+  const c = await client();
+  const s = store.get();
+  await Promise.all([
+    c.from('user_state').upsert({ user_id: user.id, state: s, updated_at: new Date().toISOString() }),
+    c.from('profiles').update({ display_name: s.name || 'Mèo con', ...store.summary(), updated_at: new Date().toISOString() }).eq('id', user.id),
+  ]);
+};
+
+function schedulePush() {
+  if (!user) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => push().catch(e => console.warn('Đồng bộ lỗi, sẽ thử lại', e)), 1500);
+}
+
+window.addEventListener('online', () => { if (user) pull().catch(() => {}); });
+
+export const leaderboard = async () => {
+  if (!user) return null;
+  const c = await client();
+  const { data, error } = await c.from('profiles')
+    .select('id, display_name, xp, week_key, week_xp, streak')
+    .order('week_xp', { ascending: false });
+  if (error) throw new Error(friendly(error));
+  return data;
+};
+
+export const family = async () => {
+  if (!user) return null;
+  const c = await client();
+  const { data: prof } = await c.from('profiles').select('is_owner, family_id').eq('id', user.id).maybeSingle();
+  if (!prof) return null;
+  const { data: fam } = await c.from('families').select('name, invite_code').eq('id', prof.family_id).maybeSingle();
+  return { ...fam, isOwner: prof.is_owner };
+};
+
+export const rotateInvite = async () => {
+  const c = await client();
+  const { data, error } = await c.rpc('rotate_invite');
+  if (error) throw new Error(friendly(error));
+  return data;
+};

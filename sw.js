@@ -1,0 +1,45 @@
+// Lưu sẵn app để học được khi mất mạng.
+// Đổi VERSION mỗi lần cập nhật nội dung để máy người dùng tải bản mới.
+const VERSION = 'meo-hoc-v1';
+const FILES = [
+  './', 'index.html', 'manifest.json', 'css/style.css',
+  'js/app.js', 'js/store.js', 'js/backend.js', 'js/config.js', 'js/exercises.js',
+  'js/speech.js', 'js/cat.js', 'js/util.js',
+  'data/kana.js', 'data/lessons.js',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', e => {
+  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys()
+    .then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  // Không lưu dữ liệu tài khoản của Supabase
+  if (url.hostname.endsWith('supabase.co')) return;
+  // File của app: lấy bản mới khi có mạng, mất mạng thì dùng bản đã lưu
+  if (url.origin === location.origin) {
+    e.respondWith(fetch(e.request)
+      .then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
+    return;
+  }
+  // Phông chữ và thư viện từ CDN: dùng bản đã lưu nếu có
+  if (/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/.test(url.hostname)) {
+    e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => {
+      const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r;
+    })));
+  }
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(list => list[0] ? list[0].focus() : self.clients.openWindow('./')));
+});

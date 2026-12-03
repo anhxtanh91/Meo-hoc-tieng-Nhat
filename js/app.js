@@ -1,0 +1,646 @@
+import * as store from './store.js';
+import * as backend from './backend.js';
+import { kanaLessons } from '../data/kana.js';
+import { lessons } from '../data/lessons.js';
+import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
+import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak } from './speech.js';
+import { catSvg } from './cat.js';
+import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
+
+const app = $('#app');
+const GUEST_KEY = 'meo-hoc-tieng-nhat:guest';
+const isGuest = () => { try { return localStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
+const setGuest = v => { try { v ? localStorage.setItem(GUEST_KEY, '1') : localStorage.removeItem(GUEST_KEY); } catch { /* bỏ qua */ } };
+
+// ---------- Lộ trình ----------
+const PATH = [
+  ...kanaLessons.map(l => ({ id: l.id, title: l.title, sub: l.sub, stage: 0, kana: true })),
+  { id: 'S0', title: 'Kiểm tra chặng 0', sub: 'Đã biết chữ? Làm bài này để vào thẳng bài 1', stage: 0, test: true },
+  ...lessons.map(l => ({ id: String(l.id), title: l.title, sub: l.goal, stage: 1 })),
+  { id: 'S1', title: 'Kiểm tra chặng 1', sub: '40 câu, có phần nghe', stage: 1, test: true },
+];
+const STAGES = [
+  { id: 0, name: 'Chặng 0', title: 'Bảng chữ cái', level: 'Khởi động' },
+  { id: 1, name: 'Chặng 1', title: 'Bài 1–5', level: 'N5' },
+];
+
+const needFor = n => n.test ? PASS.stageTest : n.kana ? PASS.kanaTest : PASS.lessonTest;
+const nodeDone = n => store.passed(`${n.id}:test`, needFor(n));
+const nodeUnlocked = i => i === 0 || PATH[i].id === 'S0' || nodeDone(PATH[i - 1]);
+const partsFor = n => n.test ? [] : n.kana ? PARTS.kana : PARTS.lesson;
+const partUnlocked = (n, j) => j === 0 || store.isDone(`${n.id}:${partsFor(n)[j - 1].id}`);
+const testUnlocked = n => n.test || partsFor(n).every(p => store.isDone(`${n.id}:${p.id}`));
+const currentIndex = () => {
+  const i = PATH.findIndex((n, k) => nodeUnlocked(k) && !nodeDone(n) && n.id !== 'S0');
+  return i === -1 ? PATH.length - 1 : i;
+};
+
+// ---------- Khung trang ----------
+const topBar = () => {
+  const s = store.get();
+  const st = store.streak();
+  return `<header class="topbar">
+    <a href="#/" class="brand">${catSvg('idle', 28)}<span>Mèo học tiếng Nhật</span></a>
+    <div class="stats">
+      <span title="Chuỗi ngày học" class="${store.todayXp() >= s.goal ? 'lit' : ''}">🔥 ${st}</span>
+      <span title="Điểm kinh nghiệm">⭐ ${s.xp}</span>
+      <span title="Cá khô">🐟 ${s.fish}</span>
+    </div>
+  </header>`;
+};
+
+const NAV = [
+  ['#/', '🏠', 'Học'],
+  ['#/review', '🔁', 'Ôn tập'],
+  ['#/rank', '🏆', 'Xếp hạng'],
+  ['#/progress', '📅', 'Tiến độ'],
+  ['#/profile', '🐱', 'Hồ sơ'],
+];
+const bottomNav = active => `<nav class="bottomnav">${NAV.map(([h, i, t]) =>
+  `<a href="${h}" class="${h === active ? 'on' : ''}"><span>${i}</span>${t}${h === '#/review' && store.dueItems().length ? `<b class="badge">${store.dueItems().length}</b>` : ''}</a>`).join('')}</nav>`;
+
+const page = (active, body) => {
+  app.innerHTML = `${topBar()}<main class="page">${body}</main>${bottomNav(active)}`;
+  window.scrollTo(0, 0);
+};
+
+// ---------- Màn hình: đăng nhập ----------
+function viewLogin() {
+  app.innerHTML = `<main class="page auth">
+    <div class="hero">${catSvg('happy', 112)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi N5, N4 mỗi ngày cùng chú mèo đen.</p></div>
+    <div class="tabs"><button class="tab on" data-tab="in">Đăng nhập</button><button class="tab" data-tab="up">Đăng ký</button></div>
+    <form id="f-in" class="card form">
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Mật khẩu<input name="password" type="password" autocomplete="current-password" required minlength="6"></label>
+      <button class="btn primary">Đăng nhập</button>
+    </form>
+    <form id="f-up" class="card form" hidden>
+      <label>Tên hiển thị<input name="name" required maxlength="24" placeholder="Ví dụ: Bố, Mẹ, Bé Na"></label>
+      <label>Email<input name="email" type="email" autocomplete="email" required></label>
+      <label>Mật khẩu (ít nhất 6 ký tự)<input name="password" type="password" autocomplete="new-password" required minlength="6"></label>
+      <label>Mã mời<input name="invite" maxlength="6" placeholder="6 ký tự" style="text-transform:uppercase"></label>
+      <p class="muted small">Người đầu tiên trong nhà để trống ô này và sẽ nhận mã mời cho cả nhà.</p>
+      <button class="btn primary">Tạo tài khoản</button>
+    </form>
+    <p class="err" id="err" role="alert"></p>
+    <button class="link" id="guest">Học thử, chưa cần tài khoản</button>
+  </main>`;
+  app.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    app.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+    $('#f-in').hidden = b.dataset.tab !== 'in';
+    $('#f-up').hidden = b.dataset.tab !== 'up';
+    $('#err').textContent = '';
+  });
+  const busy = (f, on) => { const b = f.querySelector('button'); b.disabled = on; b.textContent = on ? 'Đang xử lý...' : b.dataset.label || b.textContent; };
+  $('#f-in').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target; f.querySelector('button').dataset.label = 'Đăng nhập';
+    busy(f, true);
+    try {
+      await backend.signIn(Object.fromEntries(new FormData(f)));
+      setGuest(false);
+      location.hash = '#/';
+      route();
+    } catch (err) { $('#err').textContent = err.message; } finally { busy(f, false); }
+  };
+  $('#f-up').onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target; f.querySelector('button').dataset.label = 'Tạo tài khoản';
+    busy(f, true);
+    try {
+      const r = await backend.signUp(Object.fromEntries(new FormData(f)));
+      if (r.needsConfirm) {
+        $('#err').textContent = 'Đã tạo tài khoản. Hãy mở email, bấm đường dẫn xác nhận rồi quay lại đăng nhập.';
+      } else {
+        setGuest(false);
+        location.hash = '#/';
+        route();
+      }
+    } catch (err) { $('#err').textContent = err.message; } finally { busy(f, false); }
+  };
+  $('#guest').onclick = () => { setGuest(true); location.hash = '#/'; route(); };
+}
+
+// ---------- Màn hình: làm quen (chế độ học thử) ----------
+function viewWelcome() {
+  app.innerHTML = `<main class="page auth">
+    <div class="hero">${catSvg('happy', 112)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N4.</p></div>
+    <form id="f" class="card form">
+      <label>Mình gọi bạn là gì?<input name="name" required maxlength="24" placeholder="Tên của bạn"></label>
+      <fieldset class="goals"><legend>Mỗi ngày bạn muốn học bao lâu?</legend>
+        ${goalOptions(20)}
+      </fieldset>
+      <button class="btn primary">Bắt đầu học</button>
+    </form>
+  </main>`;
+  $('#f').onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    store.update(s => { s.name = d.name.trim(); s.goal = Number(d.goal); });
+    route();
+  };
+}
+
+const GOALS = [[10, 'Thong thả', 'khoảng 5 phút'], [20, 'Vừa phải', 'khoảng 10 phút'], [40, 'Chăm chỉ', 'khoảng 20 phút']];
+const goalOptions = cur => GOALS.map(([v, t, m]) =>
+  `<label class="goal"><input type="radio" name="goal" value="${v}" ${v === cur ? 'checked' : ''}><span><b>${t}</b><small>${v} điểm/ngày, ${m}</small></span></label>`).join('');
+
+// ---------- Màn hình: trang chủ, bản đồ ----------
+function viewHome() {
+  const s = store.get();
+  const cur = currentIndex();
+  const today = store.todayXp();
+  const pct = Math.min(100, Math.round(today / s.goal * 100));
+  const due = store.dueItems().length;
+  const [hh, mm] = (s.reminder || '20:00').split(':').map(Number);
+  const now = new Date();
+  const late = today < s.goal && (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm));
+  let html = `<section class="card goalcard">
+      <div class="goalrow"><div><b>Mục tiêu hôm nay</b><div class="muted small">${today}/${s.goal} điểm</div></div>
+      <div class="bar"><i style="width:${pct}%"></i></div></div>
+      ${pct >= 100 ? '<p class="ok small">Xong mục tiêu hôm nay rồi. Mèo tự hào về bạn!</p>' : late ? '<p class="warn small">Đã đến giờ học. Mèo đang đợi bạn!</p>' : ''}
+    </section>`;
+  if (due) html += `<a class="card banner" href="#/review">🔁 Có ${due} mục cần ôn hôm nay. Ôn ngay để không quên!</a>`;
+  for (const st of STAGES) {
+    html += `<section class="stage"><h2>${st.name}: ${st.title} <span class="pill">${st.level}</span></h2><ol class="path">`;
+    PATH.forEach((n, i) => {
+      if (n.stage !== st.id) return;
+      const done = nodeDone(n), open = nodeUnlocked(i), here = i === cur;
+      const cls = done ? 'done' : open ? 'open' : 'locked';
+      const offset = ['l', 'c', 'r', 'c'][i % 4];
+      html += `<li class="node ${cls} ${offset} ${n.test ? 'test' : ''}">
+        ${here ? `<div class="here">${catSvg('idle', 44)}</div>` : ''}
+        <a ${open ? `href="#/lesson/${n.id}"` : ''} aria-disabled="${!open}">
+          <span class="dot">${done ? '✓' : n.test ? '🏁' : open ? '★' : '🔒'}</span>
+          <span class="label"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></span>
+        </a></li>`;
+    });
+    html += '</ol></section>';
+  }
+  html += `<section class="card muted small center">Chặng 2 trở đi (bài 6–50) đang được soạn. ${catSvg('idle', 24)}</section>`;
+  page('#/', html);
+  setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+}
+
+// ---------- Màn hình: một bài học ----------
+function viewLesson(id) {
+  const i = PATH.findIndex(n => n.id === id);
+  if (i === -1 || !nodeUnlocked(i)) { location.hash = '#/'; return; }
+  const n = PATH[i];
+  const l = n.test ? null : findLesson(id);
+  let body = `<a href="#/" class="back">← Bản đồ</a><h1>${esc(n.title)}</h1><p class="muted">${esc(l?.goal || n.sub)}</p>`;
+  if (n.test) {
+    const best = store.score(`${id}:test`);
+    body += `<section class="card">
+      <p>Bài kiểm tra tổng hợp ${n.stage === 0 ? 'toàn bộ Hiragana và Katakana' : 'bài 1–5'}: ${id === 'S0' ? '30' : '40'} câu, 25 phút. Cần đạt ${PASS.stageTest}% để qua.</p>
+      ${best !== undefined ? `<p>Điểm cao nhất: <b>${best}%</b> ${best >= PASS.stageTest ? '✓' : ''}</p>` : ''}
+      <a class="btn primary" href="#/play/${id}/test">Bắt đầu kiểm tra</a></section>`;
+  } else {
+    body += '<ol class="parts">';
+    partsFor(n).forEach((p, j) => {
+      const sc = store.score(`${id}:${p.id}`);
+      const open = partUnlocked(n, j);
+      body += `<li class="${sc !== undefined ? 'done' : open ? 'open' : 'locked'}">
+        <a ${open ? `href="#/play/${id}/${p.id}"` : ''}><span class="pi">${p.icon}</span><span><b>${p.name}</b>
+        <small>${sc !== undefined ? `Đã xong · ${sc}%` : open ? 'Bắt đầu' : 'Hoàn thành phần trước để mở'}</small></span></a></li>`;
+    });
+    const tsc = store.score(`${id}:test`);
+    const topen = testUnlocked(n);
+    const need = needFor(n);
+    body += `<li class="testpart ${tsc >= need ? 'done' : topen ? 'open' : 'locked'}">
+      <a ${topen ? `href="#/play/${id}/test"` : ''}><span class="pi">🏁</span><span><b>Kiểm tra cuối bài</b>
+      <small>${tsc !== undefined ? `Cao nhất ${tsc}% · cần ${need}%` : topen ? `${isKana(id) ? 15 : 20} câu, cần ${need}% để mở bài tiếp` : 'Hoàn thành các phần trên để mở'}</small></span></a></li></ol>`;
+  }
+  page('#/', body);
+}
+
+// ---------- Phiên học: chạy câu hỏi ----------
+let session = null;
+
+function startSession(lessonId, part, questions, opts = {}) {
+  stopSpeaking();
+  clearInterval(session?.timer);
+  session = {
+    lessonId, part, opts,
+    queue: questions.map(q => ({ ...q })),
+    i: 0, right: 0, scored: 0, requeued: new Set(),
+    end: opts.time ? Date.now() + opts.time * 1000 : 0,
+    timer: null, finished: false,
+  };
+  if (session.end) session.timer = setInterval(tick, 1000);
+  renderQuestion();
+}
+
+function tick() {
+  const el = $('#clock');
+  if (!session || session.finished) return;
+  const left = Math.max(0, Math.round((session.end - Date.now()) / 1000));
+  if (el) el.textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+  if (left <= 0) { toast('Hết giờ!'); finishSession(); }
+}
+
+const scoredKinds = new Set(['choice', 'match', 'order']);
+
+function renderQuestion() {
+  const s = session;
+  if (s.i >= s.queue.length) return finishSession();
+  const q = s.queue[s.i];
+  const pct = Math.round(s.i / s.queue.length * 100);
+  app.innerHTML = `<main class="page play">
+    <div class="playbar"><button class="x" id="quit" aria-label="Thoát">✕</button><div class="bar"><i style="width:${pct}%"></i></div>${s.end ? '<span id="clock" class="clock"></span>' : ''}</div>
+    <section class="q" id="q"></section>
+    <footer class="feedback" id="fb" hidden></footer>
+  </main>`;
+  $('#quit').onclick = () => {
+    const btn = $('#quit');
+    if (btn.dataset.sure) {
+      clearInterval(s.timer); stopSpeaking(); session = null;
+      location.hash = s.opts.review ? '#/review' : s.lessonId.startsWith('S') ? '#/' : `#/lesson/${s.lessonId}`;
+      return;
+    }
+    btn.dataset.sure = '1'; btn.textContent = 'Thoát?'; btn.classList.add('sure');
+    setTimeout(() => { if (btn.isConnected) { delete btn.dataset.sure; btn.textContent = '✕'; btn.classList.remove('sure'); } }, 2500);
+  };
+  if (s.end) tick();
+  const box = $('#q');
+  ({ learn: renderLearn, choice: renderChoice, match: renderMatch, order: renderOrder, speak: renderSpeak })[q.kind](q, box);
+}
+
+const next = () => { session.i++; renderQuestion(); };
+
+function renderLearn(q, box) {
+  box.innerHTML = `<div class="card learn">${q.html}</div><button class="btn primary wide" id="go">Tiếp tục</button>`;
+  $('#go').onclick = next;
+}
+
+function renderChoice(q, box) {
+  const audioBtn = q.audio || q.lines ? `<button class="spk big" id="play" aria-label="Nghe lại">🔊</button>` : '';
+  const prompt = q.prompt === 'Nghe và chọn chữ' || q.prompt === 'Nghe và chọn từ' || q.prompt === 'Nghe câu và chọn nghĩa'
+    ? `<h2>${esc(q.prompt)}</h2>`
+    : `<h2 class="${q.jp ? 'jp' : ''} ${q.big ? 'huge' : ''}">${esc(q.prompt)}</h2>`;
+  box.innerHTML = `
+    ${q.sub ? `<p class="muted">${esc(q.sub)}</p>` : ''}
+    ${prompt}
+    ${audioBtn}
+    ${q.passage ? `<details class="passage-q" open><summary>Đoạn văn</summary><p class="jp">${esc(q.passage)}</p></details>` : ''}
+    <div class="opts">${q.options.map((o, k) => `<button class="opt ${q.optJp ? 'jp' : ''}" data-k="${k}">${esc(o)}</button>`).join('')}</div>`;
+  const play = () => q.lines ? speakLines(q.lines) : speak(q.audio);
+  if ($('#play')) $('#play').onclick = play;
+  if (q.autoplay) play();
+  box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const pick = q.options[Number(b.dataset.k)];
+    const ok = pick === q.answer;
+    box.querySelectorAll('.opt').forEach(x => {
+      x.disabled = true;
+      if (q.options[Number(x.dataset.k)] === q.answer) x.classList.add('right');
+    });
+    if (!ok) b.classList.add('wrong');
+    if (q.after) speak(q.after);
+    else if (q.audio && !q.autoplay && ok) speak(q.audio);
+    answer(q, ok, ok ? '' : `Đáp án đúng: <b class="${q.optJp ? 'jp' : ''}">${esc(q.answer)}</b>${q.transcript ? `<details><summary>Lời thoại</summary><pre class="jp">${esc(q.transcript)}</pre></details>` : ''}`);
+  });
+}
+
+function renderMatch(q, box) {
+  const left = sample(q.pairs, q.pairs.length);
+  const right = sample(q.pairs, q.pairs.length);
+  let mistakes = 0, picked = null, left_n = q.pairs.length;
+  box.innerHTML = `<p class="muted">Ghép từ với nghĩa</p><div class="match">
+    <div>${left.map(p => `<button class="opt jp" data-side="l" data-v="${esc(p[0])}">${esc(p[0])}</button>`).join('')}</div>
+    <div>${right.map(p => `<button class="opt" data-side="r" data-v="${esc(p[0])}">${esc(p[1])}</button>`).join('')}</div></div>`;
+  box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    if (b.dataset.side === 'l') {
+      box.querySelectorAll('[data-side=l]').forEach(x => x.classList.remove('sel'));
+      b.classList.add('sel'); picked = b; speak(b.dataset.v);
+      return;
+    }
+    if (!picked) return;
+    if (picked.dataset.v === b.dataset.v) {
+      [picked, b].forEach(x => { x.classList.remove('sel'); x.classList.add('right'); x.disabled = true; });
+      picked = null;
+      if (--left_n === 0) answer(q, mistakes === 0, mistakes ? `Sai ${mistakes} lần, cố lên!` : '');
+    } else {
+      mistakes++;
+      b.classList.add('wrong'); setTimeout(() => b.classList.remove('wrong'), 500);
+    }
+  });
+}
+
+function renderOrder(q, box) {
+  const picked = [];
+  box.innerHTML = `<p class="muted">Sắp xếp thành câu đúng</p><h2>${esc(q.vi)}</h2>
+    <div class="answer-line jp" id="line"></div>
+    <div class="bank jp">${q.tokens.map((t, k) => `<button class="tok" data-k="${k}">${esc(t)}</button>`).join('')}</div>
+    <button class="btn primary wide" id="check" disabled>Kiểm tra</button>`;
+  const line = $('#line');
+  const draw = () => {
+    line.innerHTML = picked.map((k, j) => `<button class="tok" data-j="${j}">${esc(q.tokens[k])}</button>`).join('');
+    line.querySelectorAll('.tok').forEach(b => b.onclick = () => {
+      const k = picked.splice(Number(b.dataset.j), 1)[0];
+      box.querySelector(`.bank [data-k="${k}"]`).disabled = false;
+      draw();
+    });
+    $('#check').disabled = picked.length !== q.tokens.length;
+  };
+  box.querySelectorAll('.bank .tok').forEach(b => b.onclick = () => { picked.push(Number(b.dataset.k)); b.disabled = true; draw(); });
+  $('#check').onclick = () => {
+    const got = picked.map(k => q.tokens[k]).join('');
+    const ok = got === q.answer;
+    $('#check').hidden = true;
+    box.querySelectorAll('.tok').forEach(b => { b.disabled = true; });
+    speak(q.answer);
+    answer(q, ok, ok ? '' : `Câu đúng: <b class="jp">${esc(q.answer)}</b>`);
+  };
+}
+
+function renderSpeak(q, box) {
+  box.innerHTML = `<p class="muted">Nghe rồi đọc to theo</p><h2 class="jp">${esc(q.jp)}</h2><p>${esc(q.vi)}</p>
+    <div class="row"><button class="spk big" id="play">🔊</button>${canListen() ? '<button class="spk big" id="mic" aria-label="Đọc vào micro">🎤</button>' : ''}</div>
+    <p class="heard" id="heard"></p>
+    <button class="btn primary wide" id="go">Mình đã đọc xong</button>`;
+  $('#play').onclick = () => speak(q.jp, { rate: 0.75 });
+  speak(q.jp, { rate: 0.75 });
+  if ($('#mic')) $('#mic').onclick = async () => {
+    $('#heard').textContent = 'Mèo đang nghe...';
+    try {
+      const t = await listenOnce();
+      $('#heard').innerHTML = t ? `Mèo nghe được: <span class="jp">${esc(t)}</span>` : 'Mèo chưa nghe rõ, thử lại nhé.';
+    } catch { $('#heard').textContent = 'Máy này chưa cho dùng micro.'; }
+  };
+  $('#go').onclick = next;
+}
+
+function answer(q, ok, detail) {
+  const s = session;
+  const scoredHere = scoredKinds.has(q.kind) && !q._retry;
+  if (scoredHere) { s.scored++; if (ok) s.right++; }
+  if (s.opts.review && q.key) ok ? store.srsRight(q.key) : store.srsWrong(q.key, q);
+  if (!ok) {
+    if (q.key && !s.opts.review) store.srsWrong(q.key, q);
+    if (!s.opts.test && !s.requeued.has(s.i)) {
+      s.requeued.add(s.queue.length);
+      s.queue.push({ ...reviewQuestion(q), _retry: true });
+    }
+  }
+  const fb = $('#fb');
+  fb.hidden = false;
+  fb.className = `feedback ${ok ? 'good' : 'bad'}`;
+  fb.innerHTML = `<div class="fbtext">${catSvg(ok ? 'happy' : 'idle', 40)}<div><b>${ok ? ['Giỏi lắm!', 'Chính xác!', 'Tuyệt vời!'][Math.floor(Math.random() * 3)] : 'Chưa đúng rồi'}</b><div>${detail || ''}</div></div></div>
+    <button class="btn ${ok ? 'primary' : 'danger'}" id="next">Tiếp tục</button>`;
+  $('#next').onclick = next;
+  $('#next').focus();
+}
+
+function finishSession() {
+  const s = session;
+  if (!s || s.finished) return;
+  s.finished = true;
+  clearInterval(s.timer);
+  stopSpeaking();
+  const pct = s.scored ? Math.round(s.right / s.scored * 100) : 100;
+  let xp = 0, fish = 0, title = '', mood = 'happy', extra = '';
+  if (s.opts.review) {
+    xp = s.right; title = 'Ôn tập xong!';
+  } else if (s.opts.test) {
+    const pass = pct >= s.opts.pass;
+    const was = store.passed(`${s.lessonId}:test`, s.opts.pass);
+    store.record(`${s.lessonId}:test`, pct);
+    xp = pass ? 20 : 5; fish = pass && !was ? 3 : 0;
+    title = pass ? 'Qua bài kiểm tra!' : 'Chưa qua lần này';
+    mood = pass ? 'happy' : 'idle';
+    extra = pass ? 'Bài tiếp theo đã mở. Mèo tiến thêm một bước về nhà!' : `Cần ${s.opts.pass}% để qua. Những câu sai đã vào hàng ôn tập, ôn rồi thử lại nhé.`;
+  } else {
+    store.record(`${s.lessonId}:${s.part}`, pct);
+    xp = 10 + (pct === 100 ? 5 : 0); fish = 1;
+    title = pct === 100 ? 'Hoàn hảo!' : 'Xong phần này!';
+  }
+  const beforeGoal = store.todayXp() >= store.get().goal;
+  store.addXp(xp, fish);
+  const nowGoal = store.todayXp() >= store.get().goal;
+  if (!beforeGoal && nowGoal) extra += `<br>🔥 Đạt mục tiêu hôm nay! Chuỗi ngày học: <b>${store.streak()}</b> ngày.`;
+  const back = s.opts.review ? '#/' : s.lessonId.startsWith('S') ? '#/' : `#/lesson/${s.lessonId}`;
+  app.innerHTML = `<main class="page result">
+    ${catSvg(mood, 128)}
+    <h1>${title}</h1>
+    ${s.scored ? `<p class="score">${pct}%</p><p class="muted">Đúng ${s.right}/${s.scored} câu</p>` : ''}
+    <p class="reward">+${xp} ⭐ ${fish ? `+${fish} 🐟` : ''}</p>
+    ${extra ? `<p>${extra}</p>` : ''}
+    <a class="btn primary wide" href="${back}">Tiếp tục</a>
+    ${s.opts.test && pct < s.opts.pass ? `<a class="btn wide" href="#/review">Ôn câu sai</a>` : ''}
+  </main>`;
+  session = null;
+}
+
+function viewPlay(id, part) {
+  const i = PATH.findIndex(n => n.id === id);
+  if (i === -1 || !nodeUnlocked(i)) { location.hash = '#/'; return; }
+  const built = buildSession(id, part);
+  startSession(id, part, built.questions, { test: built.test, time: built.time, pass: built.pass });
+}
+
+// ---------- Ôn tập ----------
+function viewReview(start) {
+  const due = store.dueItems();
+  if (start && due.length) {
+    startSession('review', 'review', sample(due, 20).map(reviewQuestion), { review: true });
+    return;
+  }
+  const total = Object.keys(store.get().srs).length;
+  page('#/review', `<h1>Ôn tập</h1>
+    <section class="card center">${catSvg(due.length ? 'idle' : 'happy', 80)}
+      <p>${due.length ? `Hôm nay có <b>${due.length}</b> mục cần ôn.` : 'Hôm nay không có gì cần ôn. Giỏi lắm!'}</p>
+      <p class="muted small">Câu làm sai sẽ quay lại sau 1, 3, 7, 14 và 30 ngày cho đến khi bạn nhớ chắc. Đang theo dõi ${total} mục.</p>
+      ${due.length ? '<a class="btn primary" href="#/review/start">Bắt đầu ôn</a>' : ''}
+    </section>`);
+}
+
+// ---------- Xếp hạng gia đình ----------
+async function viewRank() {
+  page('#/rank', `<h1>Bảng xếp hạng tuần</h1><p class="muted small">Tính điểm từ thứ Hai, làm mới mỗi tuần.</p><section class="card" id="board"><p class="muted">Đang tải...</p></section>`);
+  const me = store.get();
+  let rows;
+  if (backend.currentUser()) {
+    try {
+      const wk = weekStart();
+      rows = (await backend.leaderboard()).map(r => ({
+        name: r.display_name, week: r.week_key === wk ? r.week_xp : 0, streak: r.streak, me: r.id === backend.currentUser().id,
+      }));
+      const mine = rows.find(r => r.me);
+      if (mine) { mine.week = store.weekXp(); mine.streak = store.streak(); }
+    } catch (e) {
+      $('#board').innerHTML = `<p class="err">Không tải được: ${esc(e.message)}</p>`;
+      return;
+    }
+  } else {
+    rows = [{ name: me.name || 'Bạn', week: store.weekXp(), streak: store.streak(), me: true }];
+  }
+  rows.sort((a, b) => b.week - a.week);
+  if (!$('#board')) return;
+  $('#board').innerHTML = `<ol class="board">${rows.map((r, i) => `<li class="${r.me ? 'me' : ''}">
+      <span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${catSvg(i === 0 ? 'happy' : 'idle', 32)}
+      <span class="nm">${esc(r.name)}${r.me ? ' (bạn)' : ''}</span><span class="st">🔥 ${r.streak}</span><b>${r.week} ⭐</b></li>`).join('')}</ol>
+    ${backend.currentUser() ? '' : `<p class="muted small">${backend.configured() ? 'Đăng nhập để thi đua cùng cả nhà.' : 'Bảng xếp hạng gia đình hoạt động khi app được nối với máy chủ Supabase.'}</p>`}`;
+}
+
+// ---------- Tiến độ ----------
+function viewProgress() {
+  const s = store.get();
+  const lessonsPassed = lessons.filter(l => store.passed(`${l.id}:test`, PASS.lessonTest)).length;
+  const words = lessons.filter(l => store.isDone(`${l.id}:vocab`)).reduce((a, l) => a + l.vocab.length, 0);
+  const kanji = lessons.filter(l => store.isDone(`${l.id}:kanji`)).reduce((a, l) => a + l.kanji.length, 0);
+  const kana = kanaLessons.filter(l => store.isDone(`${l.id}:learn`)).reduce((a, l) => a + l.chars.length, 0);
+  const n5 = Math.round(lessonsPassed / 25 * 100);
+  // Lịch 16 tuần, mỗi cột một tuần
+  const weeks = 16;
+  const start = addDays(weekStart(), -7 * (weeks - 1));
+  let cells = '';
+  for (let w = 0; w < weeks; w++) for (let d = 0; d < 7; d++) {
+    const k = addDays(start, w * 7 + d);
+    const v = s.days[k] || 0;
+    const lv = s.frozen[k] ? 'f' : v === 0 ? 0 : v < s.goal ? 1 : v < s.goal * 2 ? 2 : 3;
+    const future = k > dayKey();
+    cells += `<i class="c${lv} ${future ? 'fu' : ''}" style="grid-column:${w + 1};grid-row:${d + 1}" title="${k}: ${v} điểm"></i>`;
+  }
+  page('#/progress', `<h1>Tiến độ của ${esc(s.name || 'bạn')}</h1>
+    <section class="tiles">
+      <div class="tile"><b>🔥 ${store.streak()}</b><small>ngày liên tiếp</small></div>
+      <div class="tile"><b>⭐ ${s.xp}</b><small>điểm kinh nghiệm</small></div>
+      <div class="tile"><b>${kana}</b><small>chữ cái đã học</small></div>
+      <div class="tile"><b>${words}</b><small>từ vựng</small></div>
+      <div class="tile"><b>${kanji}</b><small>kanji</small></div>
+      <div class="tile"><b>${s.freezes} 🧊</b><small>đông lạnh chuỗi</small></div>
+    </section>
+    <section class="card"><h3>Lộ trình JLPT</h3>
+      <div class="lvl"><span>N5 (bài 1–25)</span><div class="bar"><i style="width:${n5}%"></i></div><b>${n5}%</b></div>
+      <div class="lvl"><span>N4 (bài 26–50)</span><div class="bar"><i style="width:0%"></i></div><b>0%</b></div>
+    </section>
+    <section class="card"><h3>Lịch học 16 tuần</h3>
+      <div class="heat">${cells}</div>
+      <p class="legend small muted"><i class="c0"></i>chưa học <i class="c1"></i>có học <i class="c2"></i>đạt mục tiêu <i class="c3"></i>gấp đôi <i class="cf"></i>đông lạnh</p>
+    </section>`);
+}
+
+// ---------- Hồ sơ, cài đặt ----------
+async function viewProfile() {
+  const s = store.get();
+  const u = backend.currentUser();
+  page('#/profile', `<h1>Hồ sơ</h1>
+    <form class="card form" id="pf">
+      <label>Tên hiển thị<input name="name" value="${esc(s.name)}" maxlength="24" required></label>
+      <fieldset class="goals"><legend>Mục tiêu mỗi ngày</legend>${goalOptions(s.goal)}</fieldset>
+      <label>Giờ nhắc học<input type="time" name="reminder" value="${esc(s.reminder)}"></label>
+      <button class="btn primary">Lưu</button>
+    </form>
+    <section class="card"><h3>Nhắc học</h3>
+      <p class="small">Đến giờ nhắc mà chưa đạt mục tiêu, Mèo sẽ báo khi bạn mở app. Thông báo đẩy lúc app đang đóng sẽ có sau khi cài máy chủ nhắc học.</p>
+      <button class="btn" id="notif">${'Notification' in window && Notification.permission === 'granted' ? 'Đã bật thông báo ✓' : 'Cho phép thông báo'}</button>
+      <p class="small muted">Trên iPhone: mở bằng Safari, bấm Chia sẻ, chọn "Thêm vào MH chính" rồi mở app từ màn hình chính.</p>
+    </section>
+    <section class="card"><h3>Cửa hàng của Mèo</h3>
+      <p class="small">Đông lạnh chuỗi giữ chuỗi ngày học khi bạn lỡ một ngày. Có tối đa 3 cái. Đang có: <b>${s.freezes} 🧊</b></p>
+      <button class="btn" id="buy">Mua 1 🧊 với ${store.FREEZE_PRICE} 🐟 (bạn có ${s.fish} 🐟)</button>
+    </section>
+    <section class="card" id="fam"></section>
+    <section class="card"><h3>Tài khoản</h3>
+      ${u ? `<p class="small">Đăng nhập: ${esc(u.email)}. Tiến độ tự đồng bộ giữa các máy.</p><button class="btn" id="out">Đăng xuất</button>`
+        : backend.configured() ? '<p class="small">Bạn đang học thử, tiến độ chỉ lưu trên máy này.</p><button class="btn primary" id="login">Đăng nhập hoặc tạo tài khoản</button>'
+        : '<p class="small">App đang chạy ở chế độ học thử: tiến độ lưu trên máy này.</p>'}
+      <p></p><button class="btn danger" id="reset">Xóa tiến độ trên máy này</button>
+    </section>
+    ${!hasJapaneseVoice() ? '<p class="warn small">Máy này chưa có giọng đọc tiếng Nhật. Hãy cài giọng Nhật trong Cài đặt > Trợ năng > Nội dung được đọc (iPhone) hoặc Cài đặt > Chuyển văn bản thành giọng nói (Android).</p>' : ''}
+    <p class="muted small center">Mèo học tiếng Nhật · nội dung tự soạn theo trình tự bài của Minna no Nihongo</p>`);
+  $('#pf').onsubmit = e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    store.update(x => { x.name = d.name.trim(); x.goal = Number(d.goal); x.reminder = d.reminder || '20:00'; });
+    toast('Đã lưu');
+    viewProfile();
+  };
+  $('#notif').onclick = async () => {
+    if (!('Notification' in window)) return toast('Trình duyệt này chưa hỗ trợ thông báo. Hãy thêm app vào màn hình chính.', 3500);
+    const p = await Notification.requestPermission();
+    toast(p === 'granted' ? 'Đã bật thông báo' : 'Bạn chưa cho phép thông báo');
+    viewProfile();
+  };
+  $('#buy').onclick = () => {
+    if (store.buyFreeze()) { toast('Đã mua 1 đông lạnh chuỗi 🧊'); viewProfile(); }
+    else toast(s.freezes >= 3 ? 'Bạn đã có đủ 3 cái' : 'Chưa đủ cá khô, học thêm nhé!');
+  };
+  const reset = $('#reset');
+  reset.onclick = () => {
+    if (!reset.dataset.sure) { reset.dataset.sure = '1'; reset.textContent = 'Bấm lần nữa để xóa hẳn'; return; }
+    store.reset(); setGuest(false); toast('Đã xóa'); location.hash = '#/'; route();
+  };
+  if ($('#out')) $('#out').onclick = async () => { await backend.signOut(); store.reset(); location.hash = '#/login'; route(); };
+  if ($('#login')) $('#login').onclick = () => { setGuest(false); location.hash = '#/login'; route(); };
+  const fam = $('#fam');
+  if (!u) { fam.remove(); return; }
+  fam.innerHTML = '<h3>Cả nhà</h3><p class="muted small">Đang tải...</p>';
+  try {
+    const f = await backend.family();
+    if (!fam.isConnected || !f) return;
+    fam.innerHTML = `<h3>Cả nhà</h3>${f.isOwner
+      ? `<p class="small">Gửi mã này cho người thân để họ tạo tài khoản và vào bảng xếp hạng:</p><p class="code">${esc(f.invite_code)}</p><button class="btn" id="rot">Đổi mã mới</button>`
+      : '<p class="small">Bạn đang ở trong bảng xếp hạng gia đình. Muốn mời thêm người, hãy xin mã từ chủ nhà.</p>'}`;
+    if ($('#rot')) $('#rot').onclick = async () => { await backend.rotateInvite(); viewProfile(); };
+  } catch (e) { fam.innerHTML = `<p class="err small">${esc(e.message)}</p>`; }
+}
+
+// ---------- Nhắc học khi app đang mở ----------
+function reminderCheck() {
+  const s = store.get();
+  const [hh, mm] = (s.reminder || '20:00').split(':').map(Number);
+  const now = new Date();
+  const k = `meo:reminded:${dayKey()}`;
+  if (store.todayXp() >= s.goal) return;
+  if (now.getHours() * 60 + now.getMinutes() < hh * 60 + mm) return;
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { return; }
+  if ('Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker?.controller) {
+    navigator.serviceWorker.ready.then(r => r.showNotification('Mèo học tiếng Nhật', { body: `Hôm nay bạn mới được ${store.todayXp()}/${s.goal} điểm. Học thêm một chút nhé!`, icon: 'icons/icon-192.png', tag: 'reminder' }));
+  }
+}
+
+// ---------- Điều hướng ----------
+function route() {
+  const h = location.hash || '#/';
+  if (session && !h.startsWith('#/play') && !h.startsWith('#/review/start')) { clearInterval(session.timer); stopSpeaking(); session = null; }
+  if (backend.configured() && !backend.currentUser() && !isGuest() && h !== '#/login') { location.hash = '#/login'; return viewLogin(); }
+  if (h === '#/login') return backend.configured() ? viewLogin() : (location.hash = '#/');
+  if (!store.get().name) return viewWelcome();
+  const [, a, b, c] = h.split('/');
+  if (a === 'lesson') return viewLesson(b);
+  if (a === 'play') return viewPlay(b, c);
+  if (a === 'review') return viewReview(b === 'start');
+  if (a === 'rank') return viewRank();
+  if (a === 'progress') return viewProgress();
+  if (a === 'profile') return viewProfile();
+  return viewHome();
+}
+
+// Bấm vào nút có data-say để nghe
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-say]');
+  if (b) speak(b.dataset.say);
+});
+
+// Cập nhật thanh trên cùng khi điểm thay đổi
+store.subscribe(() => {
+  const bar = app.querySelector('.topbar');
+  if (bar) bar.outerHTML = topBar();
+});
+
+window.addEventListener('hashchange', route);
+
+(async () => {
+  app.innerHTML = `<main class="page center loading">${catSvg('idle', 96)}<p>Mèo đang chuẩn bị...</p></main>`;
+  await backend.init();
+  if (store.applyFreezes()) toast('Hôm qua bạn lỡ học, Mèo đã dùng 1 🧊 để giữ chuỗi!', 4000);
+  route();
+  reminderCheck();
+  setInterval(reminderCheck, 60 * 1000);
+  if (!canSpeak()) console.warn('Trình duyệt không hỗ trợ đọc tiếng Nhật');
+})();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}

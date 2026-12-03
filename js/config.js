@@ -1,0 +1,6 @@
+// Điền địa chỉ và khóa công khai (anon key) của dự án Supabase ở đây.
+// Xem hướng dẫn trong README.md. Khóa anon được phép công khai;
+// dữ liệu được bảo vệ bằng các quy tắc trong supabase/schema.sql.
+// Để trống thì app chạy ở chế độ học thử, chỉ lưu trên máy.
+export const SUPABASE_URL = '';
+export const SUPABASE_ANON_KEY = '';
