@@ -5,16 +5,16 @@ import { audioKey } from './audiokey.js';
 let voice = null;
 
 // Danh sách file âm thanh đã có (audio/index.json)
-let audioKeys = null, audioCredit = '';
+let audioKeys = null, audioCredit = '', audioVer = '';
 export const audioReady = fetch('audio/index.json')
   .then(r => r.ok ? r.json() : null)
-  .then(j => { if (j) { audioKeys = new Set(j.keys); audioCredit = j.credit || ''; } })
+  .then(j => { if (j) { audioKeys = new Set(j.keys); audioCredit = j.credit || ''; audioVer = audioKey(audioCredit); } })
   .catch(() => {});
 export const voiceCredit = () => audioCredit;
 
 let player = null;
 const playFile = (key, rate) => new Promise(resolve => {
-  const a = new Audio(`audio/${key}.mp3`);
+  const a = new Audio(`audio/${key}.mp3?v=${audioVer}`);
   a.playbackRate = Math.min(1.5, Math.max(0.6, rate / 0.85));
   let done = false;
   const end = ok => { if (!done) { done = true; if (player?.a === a) player = null; resolve(ok); } };
