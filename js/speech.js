@@ -90,16 +90,33 @@ function halt() {
 // Nhận diện giọng nói (chỉ có trên một số trình duyệt, ví dụ Chrome)
 export const canListen = () => A ? A.canListen() : !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
-export const listenOnce = () => new Promise((resolve, reject) => {
-  if (A) { window.__meoListenResult = resolve; A.listen(); return; }
+// Nghe một câu. Luôn kết thúc: có chữ nghe được, '' nếu không nghe rõ / hết giờ,
+// hoặc lỗi 'not-allowed' khi máy không cho dùng micro.
+let rec = null;
+export const listenOnce = (maxMs = 9000) => new Promise((resolve, reject) => {
+  halt();
+  let done = false;
+  const finish = (t, err) => {
+    if (done) return; done = true;
+    clearTimeout(timer);
+    try { rec && rec.abort(); } catch { }
+    rec = null;
+    err ? reject(new Error(err)) : resolve(t || '');
+  };
+  const timer = setTimeout(() => finish(''), maxMs);
+  if (A) { window.__meoListenResult = t => finish(t); A.listen(); return; }
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!R) return reject(new Error('unsupported'));
-  const r = new R();
+  if (!R) return finish('', 'unsupported');
+  try { rec && rec.abort(); } catch { }
+  const r = rec = new R();
   r.lang = 'ja-JP';
   r.interimResults = false;
+  r.continuous = false;
   r.maxAlternatives = 1;
-  r.onresult = e => resolve(e.results[0][0].transcript);
-  r.onerror = e => reject(e.error);
-  r.onend = () => resolve('');
-  r.start();
+  r.onresult = e => finish(e.results[0][0].transcript);
+  r.onerror = e => finish('', /not-allowed|service-not-allowed|audio-capture/.test(e.error) ? 'not-allowed' : '');
+  r.onend = () => setTimeout(() => finish(''), 300);
+  try { r.start(); } catch { finish(''); }
 });
+
+export const stopListening = () => { try { rec && rec.abort(); } catch { } };

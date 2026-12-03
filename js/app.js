@@ -3,7 +3,7 @@ import * as backend from './backend.js';
 import { kanaLessons } from '../data/kana.js';
 import { lessons, stages, levels, levelRange } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
-import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak, voiceCredit, audioReady } from './speech.js';
+import { speak, speakLines, stopSpeaking, canListen, listenOnce, stopListening, hasJapaneseVoice, canSpeak, voiceCredit, audioReady } from './speech.js';
 import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
@@ -421,7 +421,7 @@ function renderQuestion() {
   ({ learn: renderLearn, choice: renderChoice, match: renderMatch, order: renderOrder, speak: renderSpeak })[q.kind](q, box);
 }
 
-const next = () => { session.i++; renderQuestion(); };
+const next = () => { stopListening(); session.i++; renderQuestion(); };
 
 function renderLearn(q, box) {
   box.innerHTML = `<div class="card learn">${q.html}</div><button class="btn primary wide" id="go">Tiếp tục</button>`;
@@ -516,11 +516,18 @@ function renderSpeak(q, box) {
   $('#play').onclick = () => speak(q.jp, { rate: 0.75 });
   speak(q.jp, { rate: 0.75 });
   if ($('#mic')) $('#mic').onclick = async () => {
-    $('#heard').textContent = 'Mèo đang nghe...';
+    const mic = $('#mic');
+    if (mic.classList.contains('on')) return;
+    mic.classList.add('on'); mic.disabled = true;
+    $('#heard').textContent = 'Mèo đang nghe... hãy đọc to câu trên';
     try {
       const t = await listenOnce();
-      $('#heard').innerHTML = t ? `Mèo nghe được: <span class="jp">${esc(t)}</span>` : 'Mèo chưa nghe rõ, thử lại nhé.';
-    } catch { $('#heard').textContent = 'Máy này chưa cho dùng micro.'; }
+      if (!document.body.contains(mic)) return;
+      const norm = x => x.replace(/[\s、。！？!?「」.,]/g, '');
+      const same = t && (norm(t) === norm(q.jp) || (q.k && norm(t) === norm(q.k)));
+      $('#heard').innerHTML = t ? `Mèo nghe được: <span class="jp">${esc(t)}</span>${same ? ' ✓ Chuẩn lắm!' : ''}` : 'Mèo chưa nghe rõ, bấm mic thử lại nhé.';
+    } catch { if (document.body.contains(mic)) $('#heard').textContent = 'Máy này chưa cho dùng micro. Hãy cho phép micro trong cài đặt rồi thử lại.'; }
+    finally { mic.classList.remove('on'); mic.disabled = false; }
   };
   $('#go').onclick = next;
 }
