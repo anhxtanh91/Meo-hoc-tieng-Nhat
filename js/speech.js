@@ -1,6 +1,28 @@
-// Đọc tiếng Nhật bằng giọng có sẵn của máy (Web Speech API).
-// Bản sau sẽ thay bằng file mp3 tạo sẵn để giọng đồng đều trên mọi máy.
+// Đọc tiếng Nhật: ưu tiên file mp3 tạo sẵn bằng VOICEVOX (giọng chuẩn, đồng đều trên mọi máy),
+// câu nào chưa có file thì dùng giọng có sẵn của máy (Web Speech API hoặc app Android).
+import { audioKey } from './audiokey.js';
+
 let voice = null;
+
+// Danh sách file âm thanh đã có (audio/index.json)
+let audioKeys = null, audioCredit = '';
+export const audioReady = fetch('audio/index.json')
+  .then(r => r.ok ? r.json() : null)
+  .then(j => { if (j) { audioKeys = new Set(j.keys); audioCredit = j.credit || ''; } })
+  .catch(() => {});
+export const voiceCredit = () => audioCredit;
+
+let player = null;
+const playFile = (key, rate) => new Promise(resolve => {
+  const a = new Audio(`audio/${key}.mp3`);
+  a.playbackRate = Math.min(1.5, Math.max(0.6, rate / 0.85));
+  let done = false;
+  const end = ok => { if (!done) { done = true; if (player?.a === a) player = null; resolve(ok); } };
+  player = { a, end };
+  a.onended = () => end(true);
+  a.onerror = () => end(false);
+  a.play().catch(() => end(false));
+});
 
 const pickVoice = () => {
   if (!('speechSynthesis' in window)) return null;
@@ -16,17 +38,26 @@ if ('speechSynthesis' in window) {
 // Trong app Android: dùng giọng đọc và nhận diện giọng nói của máy qua cầu nối MeoAndroid
 const A = window.MeoAndroid;
 
-export const canSpeak = () => !!A || 'speechSynthesis' in window;
-export const hasJapaneseVoice = () => A ? A.hasTts() : !!(voice || pickVoice());
+export const canSpeak = () => true;
+export const hasJapaneseVoice = () => (audioKeys && audioKeys.size > 0) || (A ? A.hasTts() : !!(voice || pickVoice()));
 
-export const speak = (text, { rate = 0.85, pitch = 1 } = {}) => new Promise(resolve => {
+export const speak = async (text, { rate = 0.85, pitch = 1, who = 'A' } = {}) => {
+  halt();
+  // Chờ danh sách file lần đầu (nếu đã có thì phát ngay để không mất "lượt chạm" trên iPhone)
+  if (!audioKeys) await Promise.race([audioReady, new Promise(r => setTimeout(r, 1500))]);
+  const key = audioKey(text, who);
+  if (audioKeys && audioKeys.has(key) && await playFile(key, rate)) return;
+  return speakTts(text, rate, pitch);
+};
+
+const speakTts = (text, rate, pitch) => new Promise(resolve => {
   if (A) {
     window.__meoSpeakDone = resolve;
     A.speak(text.replace(/[＿_]+/g, ' '), rate, pitch);
     setTimeout(resolve, 1500 + text.length * 260);
     return;
   }
-  if (!canSpeak()) return resolve();
+  if (!('speechSynthesis' in window)) return resolve();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text.replace(/[＿_]+/g, ' '));
   u.lang = 'ja-JP';
@@ -41,13 +72,20 @@ export const speak = (text, { rate = 0.85, pitch = 1 } = {}) => new Promise(reso
 
 // Đọc hội thoại: mỗi người nói một cao độ giọng khác nhau
 export const speakLines = async lines => {
+  const g = ++gen;
   for (const [who, text] of lines) {
-    await speak(text, { pitch: who === 'A' ? 1.15 : 0.85 });
+    if (g !== gen) return;
+    await speak(text, { pitch: who === 'A' ? 1.15 : 0.85, who: who === 'A' ? 'A' : 'B' });
     await new Promise(r => setTimeout(r, 350));
   }
 };
 
-export const stopSpeaking = () => { if (A) A.stop(); else if (canSpeak()) speechSynthesis.cancel(); };
+let gen = 0;
+export const stopSpeaking = () => { gen++; halt(); };
+function halt() {
+  if (player) { player.a.pause(); player.end(true); }
+  if (A) A.stop(); else if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
 
 // Nhận diện giọng nói (chỉ có trên một số trình duyệt, ví dụ Chrome)
 export const canListen = () => A ? A.canListen() : !!(window.SpeechRecognition || window.webkitSpeechRecognition);

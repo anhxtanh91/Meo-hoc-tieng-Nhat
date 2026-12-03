@@ -1,2 +1,5 @@
 .DS_Store
 node_modules/
+tools/voice/texts.json
+todo.json
+out/

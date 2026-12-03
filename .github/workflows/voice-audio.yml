@@ -1,0 +1,73 @@
+name: Voice audio
+# Tạo sẵn file mp3 giọng đọc VOICEVOX cho mọi câu tiếng Nhật trong bài học.
+# Chỉ tạo những câu chưa có; đổi giọng trong tools/voice/voices.json thì tạo lại toàn bộ.
+on:
+  push:
+    branches: [main]
+    paths: ['data/**', 'js/audiokey.js', 'tools/voice/audio.py', 'tools/voice/texts.mjs', 'tools/voice/voices.json', '.github/workflows/voice-audio.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: voice-audio
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      todo: ${{ steps.p.outputs.todo }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - id: p
+        run: |
+          node tools/voice/texts.mjs
+          python3 tools/voice/audio.py plan
+          echo "todo=$(python3 -c 'import json;print(len(json.load(open("todo.json"))))')" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with: { name: plan, path: 'todo.json' }
+  synth:
+    needs: plan
+    if: needs.plan.outputs.todo != '0'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    services:
+      vv:
+        image: voicevox/voicevox_engine:cpu-latest
+        ports: ['50021:50021']
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools }
+      - uses: actions/download-artifact@v4
+        with: { name: plan }
+      - name: Wait for engine
+        run: for i in $(seq 1 60); do curl -sf localhost:50021/version && break; sleep 5; done
+      - name: Synthesize
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          python3 tools/voice/audio.py synth ${{ matrix.shard }} 10
+      - uses: actions/upload-artifact@v4
+        with: { name: 'out-${{ matrix.shard }}', path: out, if-no-files-found: ignore }
+  finish:
+    needs: [plan, synth]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - uses: actions/download-artifact@v4
+        with: { pattern: 'out-*', path: out, merge-multiple: true }
+      - name: Commit audio
+        run: |
+          node tools/voice/texts.mjs
+          python3 tools/voice/audio.py finish
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A audio
+          git commit -qm "Cập nhật giọng đọc" || exit 0
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q && break; sleep 5; done

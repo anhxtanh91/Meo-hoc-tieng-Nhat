@@ -364,3 +364,4 @@ a.tab { text-align: center; text-decoration: none; color: var(--ink); }
 @keyframes sg-draw { to { stroke-dashoffset: 0; } }
 @keyframes sg-show { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .sg-ink.anim { animation: none; stroke-dashoffset: 0; } .sg-num.anim { animation: none; opacity: 1; } }
+.credit { text-align: center; margin: 14px 0 4px; font-size: .75rem; }

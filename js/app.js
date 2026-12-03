@@ -3,7 +3,7 @@ import * as backend from './backend.js';
 import { kanaLessons } from '../data/kana.js';
 import { lessons, stages, levels, levelRange } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
-import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak } from './speech.js';
+import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak, voiceCredit, audioReady } from './speech.js';
 import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
@@ -206,7 +206,9 @@ function viewHub() {
       ${tile('#/dict', '🔎', 'Tra từ', `${entryCount()} từ và kanji`)}
       ${tile('#/review', '🔁', 'Ôn tập', due ? `${due} mục cần ôn hôm nay` : 'Không có mục cần ôn', due ? 'hot' : '')}
       ${tile('#/progress', '📅', 'Tiến độ', `🔥 ${store.streak()} ngày · ⭐ ${s.xp}`)}
-    </section>`);
+    </section>
+    <p class="credit muted small" id="vcredit"></p>`);
+  audioReady.then(() => { const el = $('#vcredit'); if (el && voiceCredit()) el.textContent = 'Giọng đọc: ' + voiceCredit(); });
 }
 
 function pathHtml(stageIds, section) {
