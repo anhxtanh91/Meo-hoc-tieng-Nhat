@@ -132,6 +132,8 @@ function sitting({ tail = null, eyes = 'open', mouth = null, paw = null } = {}) 
     const t = paw === 0 ? 24 : 28;
     fill(g, 11, 17, t - 1); for (let y = t; y <= t + 6; y++) fill(g, 9, 19, y); fill(g, 10, 19, t + 7);
     for (let k = 0; k <= 10; k++) { const x = 11 + Math.round(k * 0.9), y = t + 8 + k; fill(g, x, x + 7, y); }
+    // chân trước bên trái đã giơ lên nên bỏ bàn chân dưới đất
+    for (let x = 26; x <= 33; x++) { g[63][x] = '.'; if (x <= 29) { g[61][x] = '.'; g[62][x] = '.'; } }
   }
   return g;
 }
