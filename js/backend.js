@@ -73,6 +73,12 @@ export const signUp = async ({ email, password, name, invite }) => {
   return { needsConfirm: !data.session };
 };
 
+export const resendConfirm = async email => {
+  const c = await client();
+  const { error } = await c.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin + location.pathname } });
+  if (error) throw new Error(friendly(error));
+};
+
 export const signIn = async ({ email, password }) => {
   const c = await client();
   const { data, error } = await c.auth.signInWithPassword({ email, password });

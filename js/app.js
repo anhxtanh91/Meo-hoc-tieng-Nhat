@@ -126,7 +126,20 @@ function viewLogin() {
       setGuest(false);
       location.hash = '#/';
       route();
-    } catch (err) { $('#err').textContent = err.message; } finally { busy(f, false); }
+    } catch (err) {
+      $('#err').textContent = err.message;
+      // Chưa xác nhận email: cho gửi lại thư xác nhận
+      if (/xác nhận/.test(err.message)) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'btn wide'; b.textContent = 'Gửi lại email xác nhận';
+        b.onclick = async () => {
+          b.disabled = true;
+          try { await backend.resendConfirm(f.email.value.trim()); $('#err').textContent = 'Đã gửi lại. Mở email mới nhất, bấm đường dẫn xác nhận rồi quay lại đăng nhập.'; }
+          catch (e2) { $('#err').textContent = e2.message; b.disabled = false; }
+        };
+        $('#err').append(document.createElement('br'), b);
+      }
+    } finally { busy(f, false); }
   };
   $('#f-up').onsubmit = async e => {
     e.preventDefault();
