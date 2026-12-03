@@ -103,7 +103,7 @@ body:has(.bottomnav) .ver { bottom: calc(66px + env(safe-area-inset-bottom)); }
 .btn.danger { background: var(--bad); color: #fff; }
 .btn.wide { display: flex; width: 100%; margin-top: 16px; }
 .link { background: none; border: 0; font: inherit; color: var(--muted); text-decoration: underline; cursor: pointer; display: block; margin: 8px auto; }
-.back { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 8px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 800; font-size: 28px; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.12); transition: transform .15s; }
+.back { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: 8px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 800; line-height: 0; box-shadow: 0 2px 6px rgba(0,0,0,.12); transition: transform .15s; }
 .back:hover { transform: translateX(-3px); }
 .back:active { transform: scale(.92); }
 .pill { font-size: .75rem; background: var(--gold); border: 2px solid var(--ink); border-radius: 99px; padding: 0 8px; vertical-align: middle; }
