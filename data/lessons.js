@@ -4,6 +4,7 @@
 // drills: fill = điền vào chỗ trống, order = sắp xếp câu, tr = chọn nghĩa đúng
 
 import { n5s2 } from './n5-2.js';
+import { n5s3 } from './n5-3.js';
 
 const base = [
 {
@@ -397,7 +398,7 @@ const base = [
 },
 ];
 
-export const lessons = [...base, ...n5s2];
+export const lessons = [...base, ...n5s2, ...n5s3];
 
 // Mỗi chặng 5 bài, có bài kiểm tra chặng. Chặng 1–5 là N5 (bài 1–25), chặng 6–10 là N4 (bài 26–50).
 export const stages = [
