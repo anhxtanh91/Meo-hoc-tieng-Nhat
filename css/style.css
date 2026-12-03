@@ -37,7 +37,14 @@ h3 { margin: .2rem 0 .6rem; }
 .ok { color: var(--good); font-weight: 700; }
 .warn { color: var(--primary-dark); font-weight: 700; }
 .err { color: var(--bad); font-weight: 700; min-height: 1.2em; }
-.cat { image-rendering: pixelated; flex: none; }
+.cat { image-rendering: pixelated; flex: none; display: block; }
+.cat-live { position: relative; display: inline-block; cursor: pointer; line-height: 0; }
+.hero .cat-live, .result .cat-live, .card.center .cat-live { margin: 0 auto; }
+.zzz { position: absolute; top: 18%; right: 8%; font-weight: 800; color: var(--muted); line-height: 1; pointer-events: none; }
+.zzz > * { position: absolute; font-style: normal; font-size: 14px; opacity: 0; animation: zz 3s infinite; }
+.zzz b { animation-delay: 1s; }
+.zzz i { animation-delay: 2s; font-size: 18px; }
+@keyframes zz { 0% { opacity: 0; transform: translate(0, 0); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(14px, -26px); } }
 
 .page {
   max-width: 560px;
@@ -142,12 +149,12 @@ h3 { margin: .2rem 0 .6rem; }
 .node.test .dot { border-radius: 12px; }
 .node .label b { display: block; line-height: 1.25; }
 .node .label small { color: var(--muted); font-size: .8rem; }
-.node:has(.here) { margin-top: 44px; }
-.node .here { position: absolute; top: -26px; left: calc(50% - 22px); animation: bob 1.6s ease-in-out infinite; pointer-events: none; }
+.node:has(.here) { margin-top: 52px; }
+.node .here { position: absolute; top: -44px; left: calc(50% - 26px); z-index: 2; }
 .node.l .here { left: 8px; }
 .node.r .here { left: auto; right: 8px; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .node .here { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .zzz > * { animation: none; opacity: .8; } }
 
 /* Trang bài học */
 .parts { list-style: none; padding: 0; }

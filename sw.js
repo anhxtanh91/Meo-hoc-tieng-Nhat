@@ -1,6 +1,6 @@
 // Lưu sẵn app để học được khi mất mạng.
 // Đổi VERSION mỗi lần cập nhật nội dung để máy người dùng tải bản mới.
-const VERSION = 'meo-hoc-v3';
+const VERSION = 'meo-hoc-v4';
 const FILES = [
   './', 'index.html', 'manifest.json', 'css/style.css',
   'js/app.js', 'js/store.js', 'js/backend.js', 'js/config.js', 'js/exercises.js',

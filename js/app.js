@@ -4,7 +4,7 @@ import { kanaLessons } from '../data/kana.js';
 import { lessons } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
 import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak } from './speech.js';
-import { catSvg } from './cat.js';
+import { catSvg, catLive, startCats } from './cat.js';
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 
 const app = $('#app');
@@ -67,7 +67,7 @@ const page = (active, body) => {
 // ---------- Màn hình: đăng nhập ----------
 function viewLogin() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catSvg('happy', 112)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi N5, N4 mỗi ngày cùng chú mèo đen.</p></div>
+    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi N5, N4 mỗi ngày cùng chú mèo đen.</p></div>
     <div class="tabs"><button class="tab on" data-tab="in">Đăng nhập</button><button class="tab" data-tab="up">Đăng ký</button></div>
     <form id="f-in" class="card form">
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -124,7 +124,7 @@ function viewLogin() {
 // ---------- Màn hình: làm quen (chế độ học thử) ----------
 function viewWelcome() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catSvg('happy', 112)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N4.</p></div>
+    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N4.</p></div>
     <form id="f" class="card form">
       <label>Mình gọi bạn là gì?<input name="name" required maxlength="24" placeholder="Tên của bạn"></label>
       <fieldset class="goals"><legend>Mỗi ngày bạn muốn học bao lâu?</legend>
@@ -169,7 +169,7 @@ function viewHome() {
       const cls = done ? 'done' : open ? 'open' : 'locked';
       const offset = ['l', 'c', 'r', 'c'][i % 4];
       html += `<li class="node ${cls} ${offset} ${n.test ? 'test' : ''}">
-        ${here ? `<div class="here">${catSvg('idle', 44)}</div>` : ''}
+        ${here ? `<div class="here">${catLive(52)}</div>` : ''}
         <a ${open ? `href="#/lesson/${n.id}"` : ''} aria-disabled="${!open}">
           <span class="dot">${done ? '✓' : n.test ? '🏁' : open ? '★' : '🔒'}</span>
           <span class="label"><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></span>
@@ -420,7 +420,7 @@ function finishSession() {
   if (!beforeGoal && nowGoal) extra += `<br>🔥 Đạt mục tiêu hôm nay! Chuỗi ngày học: <b>${store.streak()}</b> ngày.`;
   const back = s.opts.review ? '#/' : s.lessonId.startsWith('S') ? '#/' : `#/lesson/${s.lessonId}`;
   app.innerHTML = `<main class="page result">
-    ${catSvg(mood, 128)}
+    ${catLive(128, mood === 'happy' ? 'happy' : 'idle')}
     <h1>${title}</h1>
     ${s.scored ? `<p class="score">${pct}%</p><p class="muted">Đúng ${s.right}/${s.scored} câu</p>` : ''}
     <p class="reward">+${xp} ⭐ ${fish ? `+${fish} 🐟` : ''}</p>
@@ -447,7 +447,7 @@ function viewReview(start) {
   }
   const total = Object.keys(store.get().srs).length;
   page('#/review', `<h1>Ôn tập</h1>
-    <section class="card center">${catSvg(due.length ? 'idle' : 'happy', 80)}
+    <section class="card center">${catLive(96, due.length ? 'idle' : 'sleep')}
       <p>${due.length ? `Hôm nay có <b>${due.length}</b> mục cần ôn.` : 'Hôm nay không có gì cần ôn. Giỏi lắm!'}</p>
       <p class="muted small">Câu làm sai sẽ quay lại sau 1, 3, 7, 14 và 30 ngày cho đến khi bạn nhớ chắc. Đang theo dõi ${total} mục.</p>
       ${due.length ? '<a class="btn primary" href="#/review/start">Bắt đầu ôn</a>' : ''}
@@ -635,6 +635,7 @@ window.addEventListener('hashchange', route);
   app.innerHTML = `<main class="page center loading">${catSvg('idle', 96)}<p>Mèo đang chuẩn bị...</p></main>`;
   await backend.init();
   if (store.applyFreezes()) toast('Hôm qua bạn lỡ học, Mèo đã dùng 1 🧊 để giữ chuỗi!', 4000);
+  startCats(app);
   route();
   reminderCheck();
   setInterval(reminderCheck, 60 * 1000);
