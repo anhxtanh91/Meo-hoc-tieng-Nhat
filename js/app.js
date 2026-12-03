@@ -7,6 +7,7 @@ import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoic
 import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
+import { showStrokes } from './stroke.js';
 
 const app = $('#app');
 const ver = $('.ver'); if (ver) ver.textContent = 'v' + (self.APP_VERSION || '?');
@@ -256,8 +257,8 @@ function viewKanaChart(tabs) {
   const rows = groups.flatMap(g => g.rows);
   page('#/', sectionHead('Bảng chữ cái', 'Khởi động', tabs) + `
     <div class="seg"><button class="${chartKata ? '' : 'on'}" data-k="0">Hiragana</button><button class="${chartKata ? 'on' : ''}" data-k="1">Katakana</button></div>
-    <p class="muted small">Bấm vào chữ để nghe.</p>
-    <section class="card chart">${rows.map(r => `<div class="chart-row ${r.length > 5 ? 'wide' : ''}">${r.map(([k, ro]) => `<button class="kana-cell" data-say="${k}"><b class="jp">${k}</b><span>${ro}</span></button>`).join('')}</div>`).join('')}</section>`);
+    <p class="muted small">Bấm vào chữ để nghe và xem cách viết từng nét.</p>
+    <section class="card chart">${rows.map(r => `<div class="chart-row ${r.length > 5 ? 'wide' : ''}">${r.map(([k, ro]) => `<button class="kana-cell" data-say="${k}" data-write="${k}" data-ro="${ro}"><b class="jp">${k}</b><span>${ro}</span></button>`).join('')}</div>`).join('')}</section>`);
   app.querySelectorAll('.seg button').forEach(b => b.onclick = () => { chartKata = b.dataset.k === '1'; viewKanaChart(tabs); });
 }
 
@@ -333,6 +334,8 @@ function viewLesson(id) {
     body += `<li class="testpart ${tsc >= need ? 'done' : topen ? 'open' : 'locked'}">
       <a ${topen ? `href="#/play/${id}/test"` : ''}><span class="pi">🏁</span><span><b>Kiểm tra cuối bài</b>
       <small>${tsc !== undefined ? `Cao nhất ${tsc}% · cần ${need}%` : topen ? `${isKana(id) ? 15 : 20} câu, cần ${need}% để mở bài tiếp` : 'Hoàn thành các phần trên để mở'}</small></span></a></li></ol>`;
+    if (n.kana && l?.chars) body += `<section class="card writecard"><h2>✍️ Cách viết</h2><p class="muted small">Bấm vào chữ để xem thứ tự nét và tập viết.</p>
+      <div class="writegrid">${l.chars.map(([k, ro]) => `<button class="kana-cell" data-write="${k}" data-ro="${ro}"><b class="jp">${k}</b><span>${ro}</span></button>`).join('')}</div></section>`;
   }
   page('#/', body);
 }
@@ -756,6 +759,8 @@ function route() {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-say]');
   if (b) speak(b.dataset.say);
+  const w = e.target.closest('[data-write]');
+  if (w) showStrokes(w.dataset.write, w.dataset.ro || '');
 });
 
 // Cập nhật thanh trên cùng khi điểm thay đổi
