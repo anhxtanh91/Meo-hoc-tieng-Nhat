@@ -23,6 +23,7 @@ import { n3s18 } from './n3-18.js';
 import { n2s19 } from './n2-19.js';
 import { n2s20 } from './n2-20.js';
 import { n2s21 } from './n2-21.js';
+import { n2s22 } from './n2-22.js';
 
 const base = [
 {
@@ -416,7 +417,7 @@ const base = [
 },
 ];
 
-export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11, ...n3s12, ...n3s13, ...n3s14, ...n3s15, ...n3s16, ...n3s17, ...n3s18, ...n2s19, ...n2s20, ...n2s21];
+export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11, ...n3s12, ...n3s13, ...n3s14, ...n3s15, ...n3s16, ...n3s17, ...n3s18, ...n2s19, ...n2s20, ...n2s21, ...n2s22];
 
 // Các cấp độ: mỗi chặng 5 bài + bài kiểm tra chặng.
 // N5, N4: 25 bài mỗi cấp, đánh số theo Minna (1–50).
