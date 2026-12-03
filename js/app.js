@@ -1,7 +1,7 @@
 import * as store from './store.js';
 import * as backend from './backend.js';
 import { kanaLessons } from '../data/kana.js';
-import { lessons } from '../data/lessons.js';
+import { lessons, stages } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
 import { speak, speakLines, stopSpeaking, canListen, listenOnce, hasJapaneseVoice, canSpeak } from './speech.js';
 import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
@@ -15,15 +15,17 @@ const isGuest = () => { try { return localStorage.getItem(GUEST_KEY) === '1'; } 
 const setGuest = v => { try { v ? localStorage.setItem(GUEST_KEY, '1') : localStorage.removeItem(GUEST_KEY); } catch { /* bỏ qua */ } };
 
 // ---------- Lộ trình ----------
+// Chặng đã có bài (chặng chưa soạn thì ẩn)
+const STAGES = stages.filter(st => st.id === 0 || lessons.some(l => l.stage === st.id))
+  .map(st => ({ ...st, name: `Chặng ${st.id}` }));
+const stageInfo = id => stages.find(st => st.id === id) || {};
 const PATH = [
   ...kanaLessons.map(l => ({ id: l.id, title: l.title, sub: l.sub, stage: 0, kana: true })),
   { id: 'S0', title: 'Kiểm tra chặng 0', sub: 'Đã biết chữ? Làm bài này để vào thẳng bài 1', stage: 0, test: true },
-  ...lessons.map(l => ({ id: String(l.id), title: l.title, sub: l.goal, stage: 1 })),
-  { id: 'S1', title: 'Kiểm tra chặng 1', sub: '40 câu, có phần nghe', stage: 1, test: true },
-];
-const STAGES = [
-  { id: 0, name: 'Chặng 0', title: 'Bảng chữ cái', level: 'Khởi động' },
-  { id: 1, name: 'Chặng 1', title: 'Bài 1–5', level: 'N5' },
+  ...STAGES.filter(st => st.id > 0).flatMap(st => [
+    ...lessons.filter(l => l.stage === st.id).map(l => ({ id: String(l.id), title: l.title, sub: l.goal, stage: st.id })),
+    { id: `S${st.id}`, title: `Kiểm tra chặng ${st.id}`, sub: '40 câu, có phần nghe', stage: st.id, test: true },
+  ]),
 ];
 
 const needFor = n => n.test ? PASS.stageTest : n.kana ? PASS.kanaTest : PASS.lessonTest;
@@ -42,8 +44,9 @@ const applySkin = () => setSkin(catOpen(store.get().cat) ? store.get().cat : 'bl
 const nodeDone = n => store.passed(`${n.id}:test`, needFor(n));
 // Mỗi mục vào thẳng được: bài đầu của bảng chữ và bài 1 luôn mở
 const nodeUnlocked = i => i === 0 || PATH[i].id === 'S0' || PATH[i].id === '1' || nodeDone(PATH[i - 1]);
-const sectionOf = n => n.stage === 0 ? 'kana' : 'n5';
-const SECTION_NAME = { kana: 'Bảng chữ cái', n5: 'N5' };
+const sectionOf = n => n.stage === 0 ? 'kana' : stageInfo(n.stage).level === 'N4' ? 'n4' : 'n5';
+const SECTION_NAME = { kana: 'Bảng chữ cái', n5: 'N5', n4: 'N4' };
+const stageIdsOf = level => STAGES.filter(st => st.level === level).map(st => st.id);
 const partsFor = n => n.test ? [] : n.kana ? PARTS.kana : PARTS.lesson;
 const partUnlocked = (n, j) => j === 0 || store.isDone(`${n.id}:${partsFor(n)[j - 1].id}`);
 const testUnlocked = n => n.test || partsFor(n).every(p => store.isDone(`${n.id}:${p.id}`));
@@ -183,7 +186,7 @@ function viewHub() {
   const due = store.dueItems().length;
   const kanaNodes = PATH.filter(n => n.kana);
   const kanaDone = kanaNodes.filter(nodeDone).length;
-  const n5Done = lessons.filter(l => store.passed(`${l.id}:test`, PASS.lessonTest)).length;
+  const n5Done = lessons.filter(l => l.stage <= 5 && store.passed(`${l.id}:test`, PASS.lessonTest)).length;
   // Học tiếp: mục N5 nếu đã bắt đầu hoặc đã qua chặng 0, không thì bảng chữ
   const startedN5 = Object.keys(s.done).some(k => /^\d/.test(k)) || nodeDone(PATH.find(n => n.id === 'S0'));
   const sec = startedN5 ? 'n5' : 'kana';
@@ -248,12 +251,17 @@ function viewKanaChart(tabs) {
 
 function viewN5() {
   page('#/', sectionHead('N5', 'Bài 1–25') + `<p class="muted small">Theo trình tự bài của Minna no Nihongo. Chưa thuộc chữ cái? Học <a href="#/kana">Bảng chữ cái</a> trước.</p>`
-    + pathHtml([1], 'n5')
-    + `<section class="card muted small center">Bài 6–25 đang được soạn, mèo sẽ mở dần từng chặng.</section>`);
+    + pathHtml(stageIdsOf('N5'), 'n5')
+    + (lessons.filter(l => l.stage <= 5).length < 25 ? `<section class="card muted small center">Bài ${lessons.filter(l => l.stage <= 5).length + 1}–25 đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
   setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
 }
 
 function viewN4() {
+  if (stageIdsOf('N4').length) {
+    page('#/', sectionHead('N4', 'Bài 26–50') + pathHtml(stageIdsOf('N4'), 'n4'));
+    setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
+    return;
+  }
   page('#/', sectionHead('N4', 'Bài 26–50') + `<section class="card center">${catLive(96, 'sleep')}
     <p>Mục N4 đang được soạn. Học xong N5 là vừa kịp!</p><a class="btn" href="#/n5">Sang N5</a></section>`);
 }
@@ -295,7 +303,7 @@ function viewLesson(id) {
   if (n.test) {
     const best = store.score(`${id}:test`);
     body += `<section class="card">
-      <p>Bài kiểm tra tổng hợp ${n.stage === 0 ? 'toàn bộ Hiragana và Katakana' : 'bài 1–5'}: ${id === 'S0' ? '30' : '40'} câu, 25 phút. Cần đạt ${PASS.stageTest}% để qua.</p>
+      <p>Bài kiểm tra tổng hợp ${n.stage === 0 ? 'toàn bộ Hiragana và Katakana' : `bài ${stageInfo(n.stage).from}–${stageInfo(n.stage).to}`}: ${id === 'S0' ? '30' : '40'} câu, 25 phút. Cần đạt ${PASS.stageTest}% để qua.</p>
       ${best !== undefined ? `<p>Điểm cao nhất: <b>${best}%</b> ${best >= PASS.stageTest ? '✓' : ''}</p>` : ''}
       <a class="btn primary" href="#/play/${id}/test">Bắt đầu kiểm tra</a></section>`;
   } else {
@@ -358,7 +366,7 @@ function renderQuestion() {
     const btn = $('#quit');
     if (btn.dataset.sure) {
       clearInterval(s.timer); stopSpeaking(); session = null;
-      location.hash = s.opts.review ? '#/review' : s.lessonId === 'S0' ? '#/kana' : s.lessonId === 'S1' ? '#/n5' : `#/lesson/${s.lessonId}`;
+      location.hash = s.opts.review ? '#/review' : /^S\d+$/.test(s.lessonId) ? `#/${sectionOf(PATH.find(n => n.id === s.lessonId))}` : `#/lesson/${s.lessonId}`;
       return;
     }
     btn.dataset.sure = '1'; btn.textContent = 'Thoát?'; btn.classList.add('sure');
@@ -524,7 +532,7 @@ function finishSession() {
   store.addXp(xp, fish);
   const nowGoal = store.todayXp() >= store.get().goal;
   if (!beforeGoal && nowGoal) extra += `<br>🔥 Đạt mục tiêu hôm nay! Chuỗi ngày học: <b>${store.streak()}</b> ngày.`;
-  const back = s.opts.review ? '#/' : s.lessonId === 'S0' ? '#/kana' : s.lessonId === 'S1' ? '#/n5' : `#/lesson/${s.lessonId}`;
+  const back = s.opts.review ? '#/' : /^S\d+$/.test(s.lessonId) ? `#/${sectionOf(PATH.find(n => n.id === s.lessonId))}` : `#/lesson/${s.lessonId}`;
   app.innerHTML = `<main class="page result">
     ${catLive(128, mood === 'happy' ? 'happy' : 'idle')}
     <h1>${title}</h1>

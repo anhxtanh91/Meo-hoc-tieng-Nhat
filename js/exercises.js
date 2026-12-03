@@ -156,8 +156,8 @@ export const PASS = { kanaTest: 80, lessonTest: 80, stageTest: 70 };
 export const TEST_TIME = { lesson: 10 * 60, stage: 25 * 60, kana: 6 * 60 };
 
 export const buildSession = (lessonId, part) => {
-  if (lessonId === 'S0') return { questions: stageTest(0), test: true, time: TEST_TIME.stage, pass: PASS.stageTest };
-  if (lessonId === 'S1') return { questions: stageTest(1), test: true, time: TEST_TIME.stage, pass: PASS.stageTest };
+  const st = /^S(\d+)$/.exec(lessonId);
+  if (st) return { questions: stageTest(Number(st[1])), test: true, time: TEST_TIME.stage, pass: PASS.stageTest };
   const l = findLesson(lessonId);
   const gen = isKana(lessonId) ? kanaParts(l) : lessonParts(l);
   const questions = gen[part]();

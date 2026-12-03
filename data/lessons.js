@@ -3,7 +3,9 @@
 // vocab: jp = cách đọc kana, k = cách viết kanji (nếu có), vi = nghĩa
 // drills: fill = điền vào chỗ trống, order = sắp xếp câu, tr = chọn nghĩa đúng
 
-export const lessons = [
+import { n5s2 } from './n5-2.js';
+
+const base = [
 {
   id: 1, stage: 1, title: 'Bài 1: Giới thiệu bản thân', goal: 'Nói tên, nghề nghiệp, quốc tịch và tuổi',
   vocab: [
@@ -395,7 +397,10 @@ export const lessons = [
 },
 ];
 
+export const lessons = [...base, ...n5s2];
+
+// Mỗi chặng 5 bài, có bài kiểm tra chặng. Chặng 1–5 là N5 (bài 1–25), chặng 6–10 là N4 (bài 26–50).
 export const stages = [
-  { id: 0, title: 'Chặng 0: Bảng chữ cái', level: 'Khởi động' },
-  { id: 1, title: 'Chặng 1: Bài 1–5', level: 'N5' },
+  { id: 0, title: 'Bảng chữ cái', level: 'Khởi động' },
+  ...Array.from({ length: 10 }, (_, k) => ({ id: k + 1, from: k * 5 + 1, to: k * 5 + 5, title: `Bài ${k * 5 + 1}–${k * 5 + 5}`, level: k < 5 ? 'N5' : 'N4' })),
 ];
