@@ -52,6 +52,7 @@ export const checkInvite = async code => {
 export const signUp = async ({ email, password, name, invite }) => {
   const c = await client();
   const status = await checkInvite(invite || '');
+  if (status === 'bad' && !(invite || '').trim()) throw new Error('Nhà đã có chủ nhà. Nếu bạn đã đăng ký rồi, hãy chọn Đăng nhập. Nếu là người thân, hãy nhập mã mời.');
   if (status === 'bad') throw new Error('Mã mời không đúng. Hãy hỏi người trong nhà mã mời mới nhất.');
   const { data, error } = await c.auth.signUp({
     email, password,
