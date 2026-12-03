@@ -12,6 +12,7 @@ import { n4s7 } from './n4-7.js';
 import { n4s8 } from './n4-8.js';
 import { n4s9 } from './n4-9.js';
 import { n4s10 } from './n4-10.js';
+import { n3s11 } from './n3-11.js';
 
 const base = [
 {
@@ -405,24 +406,24 @@ const base = [
 },
 ];
 
-export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10];
+export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11];
 
-// Các cấp độ: mỗi cấp 25 bài = 5 chặng, mỗi chặng 5 bài + bài kiểm tra chặng.
-// N5, N4 đánh số bài theo Minna (1–50); N3, N2, N1 đánh số lại từ 1 trong cấp.
+// Các cấp độ: mỗi chặng 5 bài + bài kiểm tra chặng.
+// N5, N4: 25 bài mỗi cấp, đánh số theo Minna (1–50).
+// N3 (40 bài), N2 (50 bài): bài ngắn 2–3 mẫu ngữ pháp, đánh số lại từ 1 trong cấp.
 export const levels = [
-  { id: 'n5', name: 'N5', firstStage: 1, firstLesson: 1, minna: true },
-  { id: 'n4', name: 'N4', firstStage: 6, firstLesson: 26, minna: true },
-  { id: 'n3', name: 'N3', firstStage: 11, firstLesson: 51 },
-  { id: 'n2', name: 'N2', firstStage: 16, firstLesson: 76 },
-  { id: 'n1', name: 'N1', firstStage: 21, firstLesson: 101 },
+  { id: 'n5', name: 'N5', firstStage: 1, firstLesson: 1, count: 25, minna: true },
+  { id: 'n4', name: 'N4', firstStage: 6, firstLesson: 26, count: 25, minna: true },
+  { id: 'n3', name: 'N3', firstStage: 11, firstLesson: 51, count: 40 },
+  { id: 'n2', name: 'N2', firstStage: 19, firstLesson: 91, count: 50 },
 ];
 // Số bài hiển thị trong cấp (N3 bài 51 → "bài 1").
 export const lessonNo = id => { const lv = levels.findLast(l => id >= l.firstLesson); return lv.minna ? id : id - lv.firstLesson + 1; };
-export const levelRange = lv => lv.minna ? `Bài ${lv.firstLesson}–${lv.firstLesson + 24}` : 'Bài 1–25';
+export const levelRange = lv => lv.minna ? `Bài ${lv.firstLesson}–${lv.firstLesson + lv.count - 1}` : `Bài 1–${lv.count}`;
 
 export const stages = [
   { id: 0, title: 'Bảng chữ cái', level: 'Khởi động' },
-  ...levels.flatMap(lv => Array.from({ length: 5 }, (_, k) => {
+  ...levels.flatMap(lv => Array.from({ length: lv.count / 5 }, (_, k) => {
     const first = lv.firstLesson + k * 5, from = lessonNo(first), to = from + 4;
     return { id: lv.firstStage + k, from, to, title: `Bài ${from}–${to}`, level: lv.name };
   })),

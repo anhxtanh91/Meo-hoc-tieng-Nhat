@@ -91,7 +91,7 @@ const page = (active, body) => {
 // ---------- Màn hình: đăng nhập ----------
 function viewLogin() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi JLPT N5 đến N1 mỗi ngày cùng chú mèo đen.</p></div>
+    <div class="hero">${catLive(128)}<h1>Mèo học tiếng Nhật</h1><p>Luyện thi JLPT N5 đến N2 mỗi ngày cùng chú mèo đen.</p></div>
     <div class="tabs"><button class="tab on" data-tab="in">Đăng nhập</button><button class="tab" data-tab="up">Đăng ký</button></div>
     <form id="f-in" class="card form">
       <label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -148,7 +148,7 @@ function viewLogin() {
 // ---------- Màn hình: làm quen (chế độ học thử) ----------
 function viewWelcome() {
   app.innerHTML = `<main class="page auth">
-    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N1.</p></div>
+    <div class="hero">${catLive(128)}<h1>Chào bạn!</h1><p>Mình là Mèo. Mình sẽ cùng bạn học tiếng Nhật từ bảng chữ cái đến N2.</p></div>
     <form id="f" class="card form">
       <label>Mình gọi bạn là gì?<input name="name" required maxlength="24" placeholder="Tên của bạn"></label>
       <fieldset class="goals"><legend>Mỗi ngày bạn muốn học bao lâu?</legend>
@@ -202,7 +202,7 @@ function viewHub() {
     <a class="btn primary wide continue" href="#/lesson/${next.id}">▶ Học tiếp: ${esc(next.title)}</a>
     <section class="hub">
       ${tile('#/kana', 'あ', 'Bảng chữ cái', `Hiragana, Katakana · ${kanaDone}/${kanaNodes.length} bài`)}
-      ${levels.map(lv => tile(`#/${lv.id}`, lv.name, lv.name, levelLessons(lv).length ? `${levelRange(lv)} · đã qua ${levelPassed(lv)}/25` : `${levelRange(lv)} · sắp có`, `lvl${lv.name[1]}`)).join('')}
+      ${levels.map(lv => tile(`#/${lv.id}`, lv.name, lv.name, levelLessons(lv).length ? `${levelRange(lv)} · đã qua ${levelPassed(lv)}/${lv.count}` : `${levelRange(lv)} · sắp có`, `lvl${lv.name[1]}`)).join('')}
       ${tile('#/dict', '🔎', 'Tra từ', `${entryCount()} từ và kanji`)}
       ${tile('#/review', '🔁', 'Ôn tập', due ? `${due} mục cần ôn hôm nay` : 'Không có mục cần ôn', due ? 'hot' : '')}
       ${tile('#/progress', '📅', 'Tiến độ', `🔥 ${store.streak()} ngày · ⭐ ${s.xp}`)}
@@ -274,7 +274,7 @@ function viewLevel(lv) {
     return;
   }
   page('#/', sectionHead(lv.name, levelRange(lv)) + intro + pathHtml(STAGES.filter(st => st.level === lv.name).map(st => st.id), lv.id)
-    + (n < 25 ? `<section class="card muted small center">Còn ${25 - n} bài đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
+    + (n < lv.count ? `<section class="card muted small center">Còn ${lv.count - n} bài đang được soạn, mèo sẽ mở dần từng chặng.</section>` : ''));
   setTimeout(() => app.querySelector('.here')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
 }
 
@@ -638,7 +638,7 @@ function viewProgress() {
       <div class="tile"><b>📅 ${Object.keys(s.days || {}).length}</b><small>ngày đã học</small></div>
     </section>
     <section class="card"><h3>Lộ trình JLPT</h3>
-      ${levels.map(lv => { const p = Math.round(levelPassed(lv) / 25 * 100); return `<div class="lvl"><span>${lv.name} (${levelRange(lv).toLowerCase()})</span><div class="bar"><i style="width:${p}%"></i></div><b>${p}%</b></div>`; }).join('')}
+      ${levels.map(lv => { const p = Math.round(levelPassed(lv) / lv.count * 100); return `<div class="lvl"><span>${lv.name} (${levelRange(lv).toLowerCase()})</span><div class="bar"><i style="width:${p}%"></i></div><b>${p}%</b></div>`; }).join('')}
     </section>
     <section class="card"><h3>Lịch học 16 tuần</h3>
       <div class="heat">${cells}</div>
