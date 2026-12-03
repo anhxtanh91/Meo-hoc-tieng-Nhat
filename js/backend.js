@@ -63,7 +63,8 @@ export const signUp = async ({ email, password, name, invite }) => {
   if (status === 'bad') throw new Error('Mã mời không đúng. Hãy hỏi người trong nhà mã mời mới nhất.');
   const { data, error } = await c.auth.signUp({
     email, password,
-    options: { data: { name, invite_code: (invite || '').trim().toUpperCase() } },
+    // Link trong email xác nhận quay về đúng trang app (không phải trang gốc github.io)
+    options: { emailRedirectTo: location.origin + location.pathname, data: { name, invite_code: (invite || '').trim().toUpperCase() } },
   });
   if (error) throw new Error(friendly(error));
   user = data.user;
