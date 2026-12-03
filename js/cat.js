@@ -192,8 +192,12 @@ const cache = new Map();
 const frame = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 
 // Mèo động: chèn vào trang, tự chạy khi xuất hiện
-export const catLive = (size = 96, mode = 'idle') =>
-  `<span class="cat-live ${mode}" data-size="${size}" data-mode="${mode}" role="img" aria-label="Chú mèo đen">${toSvg(mode === 'sleep' ? slp(0) : sit({ eyes: mode === 'happy' ? 'happy' : 'open' }), size)}</span>`;
+// id: bộ lông riêng (vd mèo của người khác trên bảng xếp hạng); bỏ trống thì theo mèo của mình
+export const catLive = (size = 96, mode = 'idle', id = '') => {
+  const own = SKINS[id] ? id : '';
+  const k = own || skin;
+  return `<span class="cat-live ${mode}" data-size="${size}" data-mode="${mode}" ${own ? `data-skin="${own}"` : ''} role="img" aria-label="${SKINS[k].name}">${toSvg(mode === 'sleep' ? slp(0, k) : sit({ eyes: mode === 'happy' ? 'happy' : 'open' }, k), size)}</span>`;
+};
 
 // Mọi chú mèo nhỏ (thanh trên, thông báo, bảng xếp hạng) cũng cử động
 export const catSvg = (mood = 'idle', size = 64) => catLive(size, mood);
@@ -209,12 +213,14 @@ function animate(el) {
   if (el.dataset.on) return;
   el.dataset.on = '1';
   const size = Number(el.dataset.size) || 96;
+  const own = el.dataset.skin || '';
+  const who = () => own || skin;
   const happy = el.dataset.mode === 'happy';
   let state = el.dataset.mode === 'sleep' ? 'sleep' : 'idle';
   let f = 0, t = 0, redraw = null, act = 0, nextAct = rand(25, 50), nextBlink = rand(12, 25), bored = 0, shown = '';
 
   const draw = (key, make) => {
-    key += '|' + skin;
+    key += '|' + who();
     if (key === shown) return;
     shown = key;
     el.innerHTML = toSvg(frame(key, make), size) + (state === 'sleep' ? '<span class="zzz"><em>z</em><b>z</b><i>Z</i></span>' : '');
@@ -235,33 +241,33 @@ function animate(el) {
     if (f % 2) { if (redraw && state !== 'sleep') redraw(tail); return; }
     t++;
     if (state === 'sleep') {
-      draw(`sleep${Math.floor(t / 8) % 2}`, () => slp(Math.floor(t / 8) % 2));
+      draw(`sleep${Math.floor(t / 8) % 2}`, () => slp(Math.floor(t / 8) % 2, who()));
       return;
     }
     if (state === 'yawn') {
       act++;
       const open = act > 2 && act < 9;
-      (redraw = tl => draw(`yawn${open}${tl}`, () => sit({ tail: tl, eyes: 'squeeze', mouth: open ? 'yawn' : null })))(tail);
+      (redraw = tl => draw(`yawn${open}${tl}`, () => sit({ tail: tl, eyes: 'squeeze', mouth: open ? 'yawn' : null }, who())))(tail);
       if (act > 11) { state = bored >= 3 && Date.now() - lastPoke > 20000 ? 'sleep' : 'idle'; nextAct = t + rand(30, 60); }
       return;
     }
     if (state === 'lick') {
       act++;
       const paw = Math.floor(act / 3) % 2;
-      (redraw = tl => draw(`lick${paw}${tl}`, () => sit({ tail: tl, eyes: 'closed', mouth: paw ? 'tongue' : null, paw })))(tail);
+      (redraw = tl => draw(`lick${paw}${tl}`, () => sit({ tail: tl, eyes: 'closed', mouth: paw ? 'tongue' : null, paw }, who())))(tail);
       if (act > 18) { state = 'idle'; nextAct = t + rand(30, 60); }
       return;
     }
     if (state === 'pet') {
       act++;
-      (redraw = tl => draw(`happy${tl}`, () => sit({ tail: tl, eyes: 'happy' })))(tail);
+      (redraw = tl => draw(`happy${tl}`, () => sit({ tail: tl, eyes: 'happy' }, who())))(tail);
       if (act > 8) state = 'idle';
       return;
     }
     // đứng yên: vẫy đuôi, thỉnh thoảng chớp mắt
     let eyes = happy ? 'happy' : 'open';
     if (!happy && t >= nextBlink) { eyes = 'closed'; if (t > nextBlink) nextBlink = t + rand(15, 30); }
-    (redraw = tl => draw(`idle${eyes}${tl}`, () => sit({ tail: tl, eyes })))(tail);
+    (redraw = tl => draw(`idle${eyes}${tl}`, () => sit({ tail: tl, eyes }, who())))(tail);
     // chán thì ngáp, rửa mặt; chán lâu không ai chơi thì ngủ
     if (!happy && t >= nextAct) {
       bored++;
@@ -270,7 +276,7 @@ function animate(el) {
       else state = Math.random() < 0.5 ? 'yawn' : 'lick';
     }
   };
-  if (reduced()) return draw(state === 'sleep' ? 'sleep0' : happy ? 'happy' : 'idle', () => (state === 'sleep' ? slp() : sit({ eyes: happy ? 'happy' : 'open' })));
+  if (reduced()) return draw(state === 'sleep' ? 'sleep0' : happy ? 'happy' : 'idle', () => (state === 'sleep' ? slp(0, who()) : sit({ eyes: happy ? 'happy' : 'open' }, who())));
   const timer = setInterval(tick, 80);
   tick();
 }

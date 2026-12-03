@@ -39,6 +39,9 @@ grant select on public.families to authenticated;
 grant select on public.profiles to authenticated;
 grant select, insert, update, delete on public.user_state to authenticated;
 
+-- Mèo đại diện của mỗi người (hiện trên bảng xếp hạng)
+alter table public.profiles add column if not exists cat text not null default 'black';
+
 alter table public.families enable row level security;
 alter table public.profiles enable row level security;
 alter table public.user_state enable row level security;
@@ -63,7 +66,7 @@ create policy "own profile update" on public.profiles for update to authenticate
 
 -- Chỉ cho sửa các cột tiến độ, không cho tự đổi gia đình hay quyền chủ nhà
 revoke update on public.profiles from authenticated, anon;
-grant update (display_name, xp, week_key, week_xp, streak, last_study, updated_at)
+grant update (display_name, xp, week_key, week_xp, streak, last_study, updated_at, cat)
   on public.profiles to authenticated;
 
 drop policy if exists "own state" on public.user_state;

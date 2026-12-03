@@ -98,13 +98,27 @@ export const pull = async () => {
   await push();
 };
 
+// Cột "cat" (mèo đại diện) cần chạy thêm SQL; nếu máy chủ chưa có thì bỏ qua cột này
+let hasCatColumn = true;
+const pushProfile = async (c, s) => {
+  const row = { display_name: s.name || 'Mèo con', ...store.summary(), updated_at: new Date().toISOString() };
+  if (hasCatColumn) {
+    const { error } = await c.from('profiles').update({ ...row, cat: s.cat || 'black' }).eq('id', user.id);
+    if (!error) return;
+    if (!/cat/.test(error.message || '')) throw error;
+    hasCatColumn = false;
+  }
+  const { error } = await c.from('profiles').update(row).eq('id', user.id);
+  if (error) throw error;
+};
+
 export const push = async () => {
   if (!user) return;
   const c = await client();
   const s = store.get();
   await Promise.all([
     c.from('user_state').upsert({ user_id: user.id, state: s, updated_at: new Date().toISOString() }),
-    c.from('profiles').update({ display_name: s.name || 'Mèo con', ...store.summary(), updated_at: new Date().toISOString() }).eq('id', user.id),
+    pushProfile(c, s),
   ]);
 };
 
@@ -120,7 +134,7 @@ export const leaderboard = async () => {
   if (!user) return null;
   const c = await client();
   const { data, error } = await c.from('profiles')
-    .select('id, display_name, xp, week_key, week_xp, streak')
+    .select('*')
     .order('week_xp', { ascending: false });
   if (error) throw new Error(friendly(error));
   return data;

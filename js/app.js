@@ -569,7 +569,7 @@ async function viewRank() {
     try {
       const wk = weekStart();
       rows = (await backend.leaderboard()).map(r => ({
-        name: r.display_name, week: r.week_key === wk ? r.week_xp : 0, streak: r.streak, me: r.id === backend.currentUser().id,
+        name: r.display_name, week: r.week_key === wk ? r.week_xp : 0, streak: r.streak, cat: r.cat, me: r.id === backend.currentUser().id,
       }));
       const mine = rows.find(r => r.me);
       if (mine) { mine.week = store.weekXp(); mine.streak = store.streak(); }
@@ -583,7 +583,7 @@ async function viewRank() {
   rows.sort((a, b) => b.week - a.week);
   if (!$('#board')) return;
   $('#board').innerHTML = `<ol class="board">${rows.map((r, i) => `<li class="${r.me ? 'me' : ''}">
-      <span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${r.me ? catSvg(i === 0 ? 'happy' : 'idle', 32) : catPreview('black', 32)}
+      <span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${r.me ? catSvg(i === 0 ? 'happy' : 'idle', 32) : catLive(32, i === 0 ? 'happy' : 'idle', r.cat || 'black')}
       <span class="nm">${esc(r.name)}${r.me ? ' (bạn)' : ''}</span><span class="st">🔥 ${r.streak}</span><b>${r.week} ⭐</b></li>`).join('')}</ol>
     ${backend.currentUser() ? '' : `<p class="muted small">${backend.configured() ? 'Đăng nhập để thi đua cùng cả nhà.' : 'Bảng xếp hạng gia đình hoạt động khi app được nối với máy chủ Supabase.'}</p>`}`;
 }
