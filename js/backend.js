@@ -125,9 +125,11 @@ export const leaderboard = async () => {
 export const family = async () => {
   if (!user) return null;
   const c = await client();
-  const { data: prof } = await c.from('profiles').select('is_owner, family_id').eq('id', user.id).maybeSingle();
+  const { data: prof, error: e1 } = await c.from('profiles').select('is_owner, family_id').eq('id', user.id).maybeSingle();
+  if (e1) throw new Error(friendly(e1));
   if (!prof) return null;
-  const { data: fam } = await c.from('families').select('name, invite_code').eq('id', prof.family_id).maybeSingle();
+  const { data: fam, error: e2 } = await c.from('families').select('name, invite_code').eq('id', prof.family_id).maybeSingle();
+  if (e2) throw new Error(friendly(e2));
   return { ...fam, isOwner: prof.is_owner };
 };
 
