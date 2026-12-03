@@ -8,7 +8,7 @@ let voice = null;
 let audioKeys = null, audioCredit = '', audioVer = '';
 export const audioReady = fetch('audio/index.json')
   .then(r => r.ok ? r.json() : null)
-  .then(j => { if (j) { audioKeys = new Set(j.keys); audioCredit = j.credit || ''; audioVer = audioKey(audioCredit); } })
+  .then(j => { if (j) { audioKeys = new Set(j.keys); audioCredit = j.credit || ''; audioVer = audioKey(j.ver || audioCredit); } })
   .catch(() => {});
 export const voiceCredit = () => audioCredit;
 

@@ -9,10 +9,12 @@ import { audioKey, normSay } from '../../js/audiokey.js';
 const JP = /[぀-ヿ一-鿿]/;
 const NOT_SPOKEN = /[+＋＿_]|\bV\b|\bN\b/;
 const out = new Map();
-const add = (say, who = 'A', synth = say) => {
+// kana: cách đọc đúng (nếu biết) để máy kiểm tra, tránh đọc sai chữ Hán (vd 日本人 thành にっぽんじん)
+const add = (say, who = 'A', synth = say, kana = '') => {
   if (!say || !JP.test(say)) return;
   const key = audioKey(say, who);
-  if (!out.has(key)) out.set(key, { key, who, text: normSay(synth).replace(/[ 　]/g, '') });
+  const text = normSay(synth).replace(/[ 　]/g, '');
+  if (!out.has(key)) out.set(key, kana && kana !== text ? { key, who, text, kana: normSay(kana).replace(/[ 　]/g, '') } : { key, who, text });
 };
 
 for (const l of kanaLessons) {
@@ -28,8 +30,8 @@ const walk = (v, skip) => {
 };
 
 for (const l of lessons) {
-  for (const v of l.vocab || []) add(v.jp, 'A', v.k || v.jp);
-  for (const k of l.kanji || []) for (const [w, r] of k.words || []) add(r, 'A', w);
+  for (const v of l.vocab || []) add(v.jp, 'A', v.k || v.jp, v.k ? v.jp : '');
+  for (const k of l.kanji || []) for (const [w, r] of k.words || []) add(r, 'A', w, r);
   for (const d of l.drills || []) {
     if (d.t === 'order') add(d.a.join(''));
     if (d.t === 'tr') add(d.q);
