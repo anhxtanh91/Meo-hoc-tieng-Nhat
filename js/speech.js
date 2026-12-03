@@ -93,30 +93,43 @@ export const canListen = () => A ? A.canListen() : !!(window.SpeechRecognition |
 // Nghe một câu. Luôn kết thúc: có chữ nghe được, '' nếu không nghe rõ / hết giờ,
 // hoặc lỗi 'not-allowed' khi máy không cho dùng micro.
 let rec = null;
-export const listenOnce = (maxMs = 9000) => new Promise((resolve, reject) => {
+export let lastListenError = '';
+export const listenOnce = (maxMs = 10000) => new Promise((resolve, reject) => {
   halt();
-  let done = false;
+  let done = false, heard = '';
+  lastListenError = '';
   const finish = (t, err) => {
     if (done) return; done = true;
     clearTimeout(timer);
     try { rec && rec.abort(); } catch { }
     rec = null;
-    err ? reject(new Error(err)) : resolve(t || '');
+    err ? reject(new Error(err)) : resolve(t || heard || '');
   };
-  const timer = setTimeout(() => finish(''), maxMs);
+  const timer = setTimeout(() => finish(heard), maxMs);
   if (A) { window.__meoListenResult = t => finish(t); A.listen(); return; }
   const R = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!R) return finish('', 'unsupported');
   try { rec && rec.abort(); } catch { }
   const r = rec = new R();
   r.lang = 'ja-JP';
-  r.interimResults = false;
+  // Lấy cả kết quả tạm: iPhone và vài trình duyệt chỉ trả chữ tạm, hoặc trả kết quả cuối rất muộn
+  r.interimResults = true;
   r.continuous = false;
   r.maxAlternatives = 1;
-  r.onresult = e => finish(e.results[0][0].transcript);
-  r.onerror = e => finish('', /not-allowed|service-not-allowed|audio-capture/.test(e.error) ? 'not-allowed' : '');
-  r.onend = () => setTimeout(() => finish(''), 300);
-  try { r.start(); } catch { finish(''); }
+  r.onresult = e => {
+    let t = '', final = false;
+    for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) final = true; }
+    if (t) heard = t;
+    if (final && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) finish(heard);
+  };
+  r.onerror = e => {
+    lastListenError = e.error || 'error';
+    if (/not-allowed|service-not-allowed|audio-capture/.test(e.error) && !heard) finish('', 'not-allowed');
+    else finish(heard);
+  };
+  // Đợi một chút sau khi dừng: có máy trả kết quả cuối ngay sau sự kiện kết thúc
+  r.onend = () => setTimeout(() => finish(heard), 600);
+  try { r.start(); } catch (err) { lastListenError = 'start'; finish(''); }
 });
 
 export const stopListening = () => { try { rec && rec.abort(); } catch { } };

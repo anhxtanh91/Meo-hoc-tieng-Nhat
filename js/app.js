@@ -3,7 +3,7 @@ import * as backend from './backend.js';
 import { kanaLessons } from '../data/kana.js';
 import { lessons, stages, levels, levelRange } from '../data/lessons.js';
 import { PARTS, PASS, buildSession, findLesson, isKana, reviewQuestion } from './exercises.js';
-import { speak, speakLines, stopSpeaking, canListen, listenOnce, stopListening, endListening, hasJapaneseVoice, canSpeak, voiceCredit, audioReady } from './speech.js';
+import { speak, speakLines, stopSpeaking, canListen, listenOnce, stopListening, endListening, lastListenError, hasJapaneseVoice, canSpeak, voiceCredit, audioReady } from './speech.js';
 import { catSvg, catLive, startCats, SKINS, setSkin, catPreview } from './cat.js';
 import { $, esc, toast, dayKey, addDays, weekStart, sample } from './util.js';
 import { search, toRomaji, entryCount } from './dict.js';
@@ -521,7 +521,7 @@ function renderSpeak(q, box) {
     const ok = saidRight(t, q.jp);
     $('#heard').innerHTML = t
       ? `Mèo nghe được: <span class="jp">${esc(t)}</span><br>${ok ? '<b class="ok-say">✓ Chuẩn lắm!</b>' : '<b class="bad-say">✗ Chưa đúng, nghe lại 🔊 rồi bấm mic đọc lại nhé.</b>'}`
-      : '<b class="bad-say">Mèo chưa nghe rõ, bấm mic đọc lại nhé.</b>';
+      : `<b class="bad-say">Mèo chưa nghe rõ, bấm mic đọc lại nhé.</b>${lastListenError ? `<br><small class="muted">(mã lỗi: ${esc(lastListenError)})</small>` : ''}`;
     return ok;
   };
   if ($('#mic')) $('#mic').onclick = async () => {
