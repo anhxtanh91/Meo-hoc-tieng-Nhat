@@ -7,7 +7,7 @@ const FILES = [
   'js/app.js', 'js/store.js', 'js/backend.js', 'js/config.js', 'js/exercises.js',
   'js/speech.js', 'js/cat.js', 'js/util.js', 'js/dict.js', 'js/version.js', 'js/breeds.js',
   'data/kana.js', 'data/lessons.js', 'data/n5-2.js', 'data/n5-3.js', 'data/n5-4.js', 'data/n5-5.js', 'data/n4-6.js', 'data/n4-7.js', 'data/n4-8.js', 'data/n4-9.js', 'data/n4-10.js', 'data/n3-11.js', 'data/n3-12.js', 'data/n3-13.js',
-  'data/n3-14.js', 'data/n3-15.js', 'data/n3-16.js', 'data/n3-17.js', 'data/n3-18.js', 'data/n2-19.js', 'data/n2-20.js', 'data/n2-21.js', 'data/n2-22.js', 'data/strokes.js', 'js/stroke.js',
+  'data/n3-14.js', 'data/n3-15.js', 'data/n3-16.js', 'data/n3-17.js', 'data/n3-18.js', 'data/n2-19.js', 'data/n2-20.js', 'data/n2-21.js', 'data/n2-22.js', 'data/n2-23.js', 'data/strokes.js', 'js/stroke.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
