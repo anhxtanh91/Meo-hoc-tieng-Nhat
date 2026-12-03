@@ -14,6 +14,7 @@ import { n4s9 } from './n4-9.js';
 import { n4s10 } from './n4-10.js';
 import { n3s11 } from './n3-11.js';
 import { n3s12 } from './n3-12.js';
+import { n3s13 } from './n3-13.js';
 
 const base = [
 {
@@ -407,7 +408,7 @@ const base = [
 },
 ];
 
-export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11, ...n3s12];
+export const lessons = [...base, ...n5s2, ...n5s3, ...n5s4, ...n5s5, ...n4s6, ...n4s7, ...n4s8, ...n4s9, ...n4s10, ...n3s11, ...n3s12, ...n3s13];
 
 // Các cấp độ: mỗi chặng 5 bài + bài kiểm tra chặng.
 // N5, N4: 25 bài mỗi cấp, đánh số theo Minna (1–50).
