@@ -667,11 +667,12 @@ async function viewProfile() {
   if ($('#out')) $('#out').onclick = async () => { await backend.signOut(); store.reset(); location.hash = '#/login'; route(); };
   if ($('#login')) $('#login').onclick = () => { setGuest(false); location.hash = '#/login'; route(); };
   const fam = $('#fam');
-  if (!u) { fam.remove(); return; }
+  if (!u) { fam.innerHTML = '<h3>Cả nhà</h3><p class="small">Bạn đang học thử nên chưa có mã mời. Hãy đăng nhập tài khoản chủ nhà để thấy mã mời gửi cho người thân.</p>'; return; }
   fam.innerHTML = '<h3>Cả nhà</h3><p class="muted small">Đang tải...</p>';
   try {
     const f = await backend.family();
-    if (!fam.isConnected || !f) return;
+    if (!fam.isConnected) return;
+    if (!f) { fam.innerHTML = '<h3>Cả nhà</h3><p class="small">Tài khoản này chưa được gắn vào gia đình nào, nên chưa có mã mời. Hãy báo chủ nhà kiểm tra lại.</p>'; return; }
     fam.innerHTML = `<h3>Cả nhà</h3>${f.isOwner
       ? `<p class="small">Gửi mã này cho người thân để họ tạo tài khoản và vào bảng xếp hạng:</p><p class="code">${esc(f.invite_code)}</p><button class="btn" id="rot">Đổi mã mới</button>`
       : '<p class="small">Bạn đang ở trong bảng xếp hạng gia đình. Muốn mời thêm người, hãy xin mã từ chủ nhà.</p>'}`;
