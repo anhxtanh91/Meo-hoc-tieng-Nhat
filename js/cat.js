@@ -154,6 +154,7 @@ function sleeping(breath = 0) {
     const c = head[y][x];
     if (c !== '.' && y + dy < S) put(g, x + dx, y + dy, c);
   }
+  g.face = { dx, dy };
   return g;
 }
 
@@ -163,43 +164,79 @@ function sleeping(breath = 0) {
 const CX = 34.5;
 const isTail = (x, y) => x >= 47 && y >= 38 && y <= 53;
 const isMuzzle = (x, y) => y >= 31 && y <= 39 && Math.abs(x - CX) <= Math.min(7, (y - 28) * 1.1);
-const isChest = (x, y) => y >= 39 && y <= 58 && ((x - CX) / 6.5) ** 2 + ((y - 47) / 10) ** 2 <= 1;
+// ngực bông: mép lởm chởm như lông
+const isChest = (x, y) => y >= 38 && y <= 59 && ((x - CX) / (6.5 + (y % 2 ? .9 : 0))) ** 2 + ((y - 47) / 11) ** 2 <= 1;
 const isPaws = (x, y) => y >= 60;
 const isEarTip = (x, y) => y <= 13;
-const stripe = (x, y) => (isTail(x, y) ? y % 3 === 0
-  : y < 27 ? (y >= 15 && y <= 22 && [31, 34, 37].includes(x)) || ((x < 25 || x > 44) && y % 4 === 0)
-  : (y + Math.floor(x / 7)) % 5 === 0);
+// vằn mướp: chữ M trên trán, vằn má, vằn cong hai bên thân, khoanh đuôi
+const stripe = (x, y) => {
+  if (isTail(x, y)) return y % 3 === 0;
+  if (y < 27) return (y >= 14 && y <= 22 && (x === 34 || ((x === 30 || x === 38) && y >= 16)))
+    || ((x < 23 || x > 46) && y >= 21 && y % 3 === 0);
+  if (y <= 38) return (x < 22 || x > 47) && y >= 30 && y % 2 === 0;
+  const d = Math.abs(x - CX);
+  return d > 5 && (y + Math.round(d / 2.5)) % 4 === 0;
+};
 export const SKINS = {
   black:   { name: 'Mèo đen', fur: () => '#0b0a0d' },
-  white:   { name: 'Mèo trắng', line: '#a59d90', ear: '#ffb3c1', eye: '#7cc3f0', eyeDark: '#3f84b8', fur: () => '#f7f4ee' },
-  tabby:   { name: 'Mèo mướp', line: '#2b231a', fur: (x, y) => (stripe(x, y) ? '#4a3d2e' : isMuzzle(x, y) || isChest(x, y) ? '#c2b39b' : '#8d7b62') },
-  orange:  { name: 'Mèo cam trắng', line: '#7a4417', ear: '#ffb3a1',
+  white:   { name: 'Mèo trắng', line: '#9c9488', blush: true, whisker: '#b9b1a5', ear: '#ffb3c1', eye: '#7cc3f0', eyeDark: '#3f84b8', fur: () => '#f7f4ee' },
+  tabby:   { name: 'Mèo mướp', line: '#2b231a', ear: '#e9a8a0', nose: '#c9767a', fur: (x, y) => (stripe(x, y) ? '#4a3d2e' : isMuzzle(x, y) || isChest(x, y) ? '#c2b39b' : '#8d7b62') },
+  orange:  { name: 'Mèo cam trắng', line: '#7a4417', ear: '#ffb3a1', blush: true,
     fur: (x, y) => (isMuzzle(x, y) || isChest(x, y) || isPaws(x, y) ? '#fbf6ec' : stripe(x, y) ? '#c96f26' : '#f0a04b') },
-  calico:  { name: 'Mèo tam thể', line: '#5c534b', ear: '#ffb3c1',
+  calico:  { name: 'Mèo tam thể', line: '#5c534b', ear: '#ffb3c1', blush: true,
     fur: (x, y) => (isTail(x, y) || (x > 38 && y < 26 && !isMuzzle(x, y)) || (x < 29 && y > 50) ? '#1d1a1f'
       : (x < 31 && y < 27 && !isMuzzle(x, y)) || (x > 37 && y > 42 && y < 58) ? '#e8933f' : '#fbf6ec') },
   // Mèo thưởng: mở khoá theo tiến độ học
-  british: { name: 'Mèo Anh lông ngắn', reward: true, line: '#3b434e', eye: '#f2a03d', eyeDark: '#b0651c', fur: (x, y) => (isMuzzle(x, y) ? '#909aa8' : '#7b8696') },
-  russian: { name: 'Mèo Nga mắt xanh', reward: true, line: '#26394b', eye: '#8be37a', eyeDark: '#3f9a3a', fur: (x, y) => (isMuzzle(x, y) || isChest(x, y) ? '#6d89a2' : '#5d7891') },
-  mau:     { name: 'Mèo Ai Cập', reward: true, line: '#433b30', eye: '#a6dc5e', eyeDark: '#5f9a2c',
+  british: { name: 'Mèo Anh lông ngắn', reward: true, line: '#3b434e', ear: '#c9a3a8', nose: '#8a6f78', whisker: '#cfd5dc', eye: '#f2a03d', eyeDark: '#b0651c', fur: (x, y) => (isMuzzle(x, y) ? '#909aa8' : '#7b8696') },
+  russian: { name: 'Mèo Nga mắt xanh', reward: true, line: '#26394b', ear: '#b996a3', nose: '#6f5a6b', whisker: '#c9d6e2', eye: '#8be37a', eyeDark: '#3f9a3a', fur: (x, y) => (isMuzzle(x, y) || isChest(x, y) ? '#6d89a2' : '#5d7891') },
+  mau:     { name: 'Mèo Ai Cập', reward: true, line: '#433b30', ear: '#f0b7a8', nose: '#c8747a', eye: '#a6dc5e', eyeDark: '#5f9a2c',
     fur: (x, y) => (y < 27 ? (y >= 15 && y <= 22 && [31, 34, 37].includes(x) ? '#433b30' : '#cfc6b3')
       : x % 5 < 2 && y % 5 < 2 && (Math.floor(x / 5) + Math.floor(y / 5)) % 2 && !isMuzzle(x, y) ? '#433b30'
       : isTail(x, y) && y % 3 === 0 ? '#433b30' : '#cfc6b3') },
-  siamese: { name: 'Mèo Xiêm', reward: true, line: '#4a3426', eye: '#5fb0ee', eyeDark: '#2f72ad',
+  siamese: { name: 'Mèo Xiêm', reward: true, line: '#4a3426', ear: '#c99a8a', nose: '#5a3b2c', whisker: '#e9dcc6', eye: '#5fb0ee', eyeDark: '#2f72ad',
     fur: (x, y) => (isEarTip(x, y) || isTail(x, y) || isPaws(x, y) || ((x - CX) / 9.5) ** 2 + ((y - 32) / 7) ** 2 <= 1 ? '#4f3727' : '#f1e5cd') },
 };
 let skin = 'black';
 export const setSkin = id => { skin = SKINS[id] ? id : 'black'; };
 export const getSkin = () => skin;
 
+// pha màu: t > 0 sáng hơn, t < 0 tối hơn
+const shade = (hex, t) => {
+  const n = parseInt(hex.slice(1), 16), to = t > 0 ? 255 : 0, k = Math.abs(t);
+  const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (to - v) * k));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+};
+const NOSE = new Set(['33,33', '34,33', '35,33', '34,34']);
+const MOUTH = new Set(['33,35', '35,35', '32,34', '36,34']);
+const TOES = new Set(['30,62', '30,63', '32,62', '32,63', '37,62', '37,63', '39,62', '39,63']);
+
 const colorAt = (g, x, y, sk) => {
   const c = g[y][x];
-  if (c !== '#') return c === 'W' ? sk.ear || COLORS.W : c === 'Y' ? sk.eye || COLORS.Y : c === 'o' ? sk.eyeDark || COLORS.o : COLORS[c];
-  if (sk.line) {
-    const empty = (xx, yy) => !COLORS[(g[yy] || [])[xx]];
-    if (empty(x - 1, y) || empty(x + 1, y) || empty(x, y - 1) || empty(x, y + 1)) return sk.line;
+  const f = g.face || { dx: 0, dy: 0 };
+  const fx = x - f.dx, fy = y - f.dy;           // toạ độ trên khuôn mặt gốc
+  const isFace = fy >= 5 && fy <= 39;
+  if (c !== '#') {
+    if (c === 'W') return isFace && fy >= 27 ? '#ffffff' : sk.ear ? (fy >= 16 ? shade(sk.ear, -.12) : sk.ear) : COLORS.W;
+    return c === 'Y' ? sk.eye || COLORS.Y : c === 'o' ? sk.eyeDark || COLORS.o : COLORS[c];
   }
-  return sk.fur(x, y);
+  if (!sk.line) return sk.fur(x, y);              // mèo đen giữ nguyên ảnh gốc
+  // râu
+  if (isFace && fy >= 33 && fy <= 38 && (fx < 19 || fx > 50)) return sk.whisker || shade(sk.line, .35);
+  const empty = (xx, yy) => !COLORS[(g[yy] || [])[xx]];
+  if (empty(x - 1, y) || empty(x + 1, y) || empty(x, y - 1) || empty(x, y + 1)) return sk.line;
+  // mũi, miệng, má hồng
+  if (isFace && NOSE.has(`${fx},${fy}`)) return sk.nose || '#e9808f';
+  if (isFace && MOUTH.has(`${fx},${fy}`)) return shade(sk.line, .15);
+  if (!g.face && TOES.has(`${x},${y}`)) return shade(sk.line, .2);
+  let col = sk.fur(x, y);
+  if (sk.blush && isFace && ((fx - 23.5) ** 2 + (fy - 35) ** 2 <= 2.3 || (fx - 45.5) ** 2 + (fy - 35) ** 2 <= 2.3)) col = '#f6b8bf';
+  // đổ bóng: sáng phía trên bên trái, tối phía dưới bên phải
+  if (empty(x + 2, y) || empty(x, y + 2) || empty(x + 1, y + 1)) col = shade(col, -.24);
+  else if (empty(x + 3, y) || empty(x, y + 3)) col = shade(col, -.1);
+  else if (empty(x - 2, y) || empty(x, y - 2) || empty(x - 1, y - 1)) col = shade(col, .2);
+  // bóng sáng trên đầu cho lông trông mượt
+  if (isFace && (fx - 28) ** 2 / 9 + (fy - 19) ** 2 / 3 <= 1) col = shade(col, .14);
+  return col;
 };
 
 function toSvg(g, size, cls = '', id = skin) {
