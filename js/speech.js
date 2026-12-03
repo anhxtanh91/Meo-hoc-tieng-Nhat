@@ -120,3 +120,5 @@ export const listenOnce = (maxMs = 9000) => new Promise((resolve, reject) => {
 });
 
 export const stopListening = () => { try { rec && rec.abort(); } catch { } };
+// Người học bấm "đọc xong": dừng thu âm nhưng vẫn lấy kết quả đã nghe được
+export const endListening = () => { try { rec && rec.stop(); } catch { } };
