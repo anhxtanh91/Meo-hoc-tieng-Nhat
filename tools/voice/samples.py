@@ -3,7 +3,8 @@ import json, os, subprocess, urllib.parse, urllib.request
 
 API = 'http://localhost:50021'
 TEXT = 'はじめまして。今日から一緒に日本語を勉強しましょう。毎日少しずつ頑張れば、きっと上手になりますよ。'
-WANT = ['No.7', '九州そら', '冥鳴ひまり', 'もち子さん', '春日部つむぎ', '四国めたん', '雨晴はう', '小夜/SAYO', '青山龍星', '玄野武宏']
+# Mã giọng nữ tự nhiên, rõ ràng (VOICEVOX 0.26)
+WANT = [30, 29, 16, 14, 20, 109, 107, 74]
 OUT = 'audio-samples'
 os.makedirs(OUT, exist_ok=True)
 
@@ -24,11 +25,12 @@ print('version', get('/version'))
 speakers = get('/speakers')
 print('all:', [(s['name'], [(t['name'], t['id']) for t in s['styles']]) for s in speakers])
 items = []
-for sp in speakers:
-    if sp['name'] not in WANT:
+names = {t['id']: (s['name'], t['name']) for s in speakers for t in s['styles']}
+for sid in WANT:
+    if sid not in names:
         continue
-    st = next((t for t in sp['styles'] if t['name'] in ('ノーマル', 'ふつう')), sp['styles'][0])
-    sid = st['id']
+    sp = {'name': names[sid][0]}
+    st = {'name': names[sid][1]}
     base = f'{OUT}/v{sid}'
     open(base + '.wav', 'wb').write(synth(TEXT, sid))
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', base + '.wav', '-ac', '1', '-b:a', '48k', base + '.mp3'], check=True)
