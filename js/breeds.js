@@ -253,3 +253,102 @@ export function drawBreed(id, opts = {}) {
   g.colors = true;
   return g;
 }
+
+// ---------- Mèo màu theo đúng dáng mèo đen ----------
+// g: lưới ký tự của mèo đen (đã có đuôi vẫy, tay giơ, tư thế ngủ); base: ảnh gốc mèo đen.
+// Chia từng điểm thành vùng (tai, đầu, mõm, thân, ngực, chân, đuôi, râu) rồi tô theo giống mèo.
+const EYE_L = [25.5, 30.5], EYE_R = [43, 30.5], NOSE_X = 34, NOSE_Y = 33;
+export function fromBlack(id, g, base, opts = {}) {
+  const b = BREEDS[id];
+  const f = g.face || { dx: 0, dy: 0 };
+  const sleep = !!opts.sleep, paw = opts.paw ?? null;
+  const solid = c => c && c !== '.';
+  const m = blank();
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const c = g[y][x];
+    if (!solid(c)) continue;
+    const fx = x - f.dx, fy = y - f.dy;
+    const inBaseHead = fy >= 0 && fy <= 38 && fx >= 0 && fx < S && solid(base[fy][fx]);
+    let p;
+    if (sleep) {
+      if (inBaseHead && !(y >= 61 || (x <= 8 && y >= 59))) p = 'head';
+      else p = y >= 61 || (x <= 8 && y >= 59) ? 'tail' : 'body';
+    } else if (paw !== null && ((x <= 19 && y >= 21 && y <= 48) || (x <= 27 && y >= 36 && y <= 48))) p = 'leg';
+    else if (y <= 38) p = 'head';
+    else if (x >= 47 && y <= 56) p = 'tail';
+    else if (y >= 51 && ((x >= 25 && x <= 32) || (x >= 35 && x <= 42))) p = 'leg';
+    else p = 'body';
+    if (p === 'head') {
+      if (c === 'W' && fy < 27) p = 'earIn';
+      else if (fy <= 13 || (fy <= 19 && (fx <= 22 || fx >= 47))) p = 'ear';
+      else if (fy >= 33 && fy <= 38 && (fx < 18 || fx > 50 || (fy === 38 && (fx < 20 || fx > 48)))) p = 'whisker';
+      else if (((fx + .5 - 34.5) / 6.8) ** 2 + ((fy + .5 - 35) / 4) ** 2 <= 1) p = 'muzzle';
+    } else if (p === 'body' && !sleep && ((x + .5 - 34) / 6.3) ** 2 + ((y + .5 - 46) / 8.5) ** 2 <= 1) p = 'chest';
+    m[y][x] = p;
+  }
+  // lấp lỗ nhỏ trong hình (ảnh gốc có vài điểm trống)
+  for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++)
+    if (!m[y][x] && m[y][x - 1] && m[y][x + 1] && m[y - 1][x] && m[y + 1][x]) m[y][x] = m[y - 1][x] === 'whisker' ? m[y][x - 1] : m[y - 1][x];
+  // khoảng tách giữa hai chân trước
+  if (!sleep) for (let y = 53; y <= 63; y++) if (m[y][33] === 'leg' || m[y][33] === 'body') m[y][33] = m[y][33] && 'gap';
+
+  const out = blank();
+  const filled = (x, y) => x >= 0 && y >= 0 && x < S && y < S && m[y][x] && m[y][x] !== 'whisker';
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    let p = m[y][x];
+    if (!p || p === 'whisker') continue;
+    if (p === 'gap') { out[y][x] = mix(b.fur(x, y, 'leg'), b.line, .6); continue; }
+    const onHead = ['head', 'muzzle', 'ear', 'earIn'].includes(p);
+    // quy về toạ độ của bộ hoa văn (đầu ở giữa 32, mắt ở hàng 24)
+    const px = onHead ? x - f.dx - 2 : x - 1, py = onHead ? y - f.dy - 6 : y - 2;
+    let c = p === 'earIn' ? (b.ear || b.ear2) : b.fur(px, py, p);
+    if (p === 'earIn') c = mix(c, b.fur(px, py, 'ear'), py > 11 ? .25 : 0);
+    if (!filled(x + 2, y) || !filled(x, y + 2) || !filled(x + 1, y + 1)) c = dark(c, .18);
+    else if (!filled(x - 2, y) || !filled(x, y - 2)) c = light(c, .18);
+    if (!onHead && filled(x, y - 1) && ['head', 'muzzle'].includes(m[Math.max(0, y - 2)][x])) c = dark(c, .15);
+    if (!filled(x - 1, y) || !filled(x + 1, y) || !filled(x, y - 1) || !filled(x, y + 1)) c = b.line;
+    else if ((p === 'leg' || p === 'tail') && ['body', 'chest', 'head', 'muzzle'].some(q => [m[y][x - 1], m[y][x + 1], m[y - 1]?.[x], m[y + 1]?.[x]].includes(q))) c = mix(c, b.line, .35);
+    out[y][x] = c;
+  }
+  const set = (x, y, c) => { x = Math.round(x + f.dx); y = Math.round(y + f.dy); if (x >= 0 && y >= 0 && x < S && y < S) out[y][x] = c; };
+  const line = b.line;
+  // râu: giữ đúng nét râu của mèo đen
+  const w = b.whisker || light(line, .5);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if (m[y][x] === 'whisker') out[y][x] = w;
+
+  // mắt
+  const eyes = sleep ? 'closed' : opts.eyes || 'open';
+  for (const [side, [cx, ey]] of [[-1, EYE_L], [1, EYE_R]]) {
+    const iris = side < 0 ? b.eyeL : (b.eyeR || b.eyeL);
+    if (eyes === 'open') {
+      for (let y = Math.floor(ey - 4); y <= ey + 3; y++) for (let x = Math.floor(cx - 4); x <= cx + 3; x++) {
+        if (!inEll(x, y, cx, ey, 3.3, 3.4)) continue;
+        const edge = !inEll(x, y, cx, ey, 2.4, 2.5);
+        set(x, y, edge ? line : inEll(x, y, cx + .2, ey + .3, 1, 2.2) ? '#14100e' : y + .5 < ey - 1 ? dark(iris, .2) : light(iris, (y + .5 - ey) / 9));
+      }
+      set(cx - 1.6, ey - 2, '#ffffff'); set(cx - .6, ey - 2, '#ffffff'); set(cx + 1.2, ey + 1, '#ffffff');
+      if (b.liner) { set(cx + side * 3.4, ey + 1, line); set(cx + side * 4.2, ey + 2, line); }
+    } else if (eyes === 'closed') {
+      for (let k = -3; k <= 3; k++) set(cx + k, ey + (Math.abs(k) === 3 ? -.4 : .6), line);
+    } else if (eyes === 'happy') {
+      for (let k = -3; k <= 3; k++) set(cx + k, ey - 1 + Math.abs(k) * .5 - (Math.abs(k) < 1 ? 1 : 0), line);
+    } else if (eyes === 'squeeze') {
+      for (let k = 0; k <= 3; k++) { set(cx - side * (k - 1.5), ey - 1.5 + k * .8, line); set(cx - side * (k - 1.5), ey + 1.5 - k * .8, line); }
+    }
+  }
+  // má hồng
+  if (b.blush && !sleep) for (const bx of [24, 45]) for (let k = -1; k <= 1; k++) set(bx + k, 35, mix(out[35][bx + k] || '#ffffff', '#f48fa0', .55));
+  // mũi, miệng
+  const nose = b.nose || '#e57f90', hx = NOSE_X, ny = NOSE_Y;
+  set(hx - 1, ny, nose); set(hx, ny, nose); set(hx + 1, ny, nose); set(hx, ny + 1, dark(nose, .2));
+  if (opts.mouth === 'yawn') {
+    for (let y = ny + 1; y <= ny + 5; y++) for (let x = hx - 3; x <= hx + 4; x++) if (inEll(x, y, hx + .5, ny + 3.5, 3, 2.4)) set(x, y, inEll(x, y, hx + .5, ny + 4.3, 1.9, 1.1) ? '#ff8fa3' : '#6e1c28');
+  } else {
+    set(hx, ny + 2, line); set(hx - 1, ny + 3, line); set(hx - 2, ny + 2, line); set(hx + 1, ny + 3, line); set(hx + 2, ny + 2, line);
+    if (opts.mouth === 'tongue') { set(hx, ny + 3, '#ff8fa3'); set(hx, ny + 4, '#ff8fa3'); set(hx - 1, ny + 4, '#ff6f88'); }
+  }
+  // ngón chân
+  if (!sleep) for (const tx of [27, 30, 37, 40]) if (!(paw !== null && tx < 33) && out[62]?.[tx]) { out[62][tx] = mix(out[62][tx], line, .6); }
+  out.colors = true;
+  return out;
+}

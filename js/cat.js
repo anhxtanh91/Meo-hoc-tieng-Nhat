@@ -1,4 +1,4 @@
-import { BREEDS, drawBreed } from './breeds.js';
+import { BREEDS, fromBlack } from './breeds.js';
 // Chú mèo đen pixel lấy từ ảnh mẫu (lưới 64x64), ghép thêm các động tác:
 // vẫy đuôi, chớp mắt, ngáp, liếm chân rửa mặt, nằm ngủ, cười.
 const S = 64;
@@ -167,8 +167,8 @@ let skin = 'black';
 export const setSkin = id => { skin = SKINS[id] ? id : 'black'; };
 export const getSkin = () => skin;
 
-const sit = (opts = {}, id = skin) => (id === 'black' ? sitting(opts) : drawBreed(id, { tail: 0, ...opts }));
-const slp = (breath = 0, id = skin) => (id === 'black' ? sleeping(breath) : drawBreed(id, { sleep: true, breath }));
+const sit = (opts = {}, id = skin) => (id === 'black' ? sitting(opts) : fromBlack(id, sitting(opts), BASE, opts));
+const slp = (breath = 0, id = skin) => (id === 'black' ? sleeping(breath) : fromBlack(id, sleeping(breath), BASE, { sleep: true }));
 
 function toSvg(g, size, cls = '') {
   const colorOf = g.colors ? c => c : c => COLORS[c];
