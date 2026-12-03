@@ -51,7 +51,6 @@ const topBar = () => {
     <div class="stats">
       <span title="Chuỗi ngày học" class="${store.todayXp() >= s.goal ? 'lit' : ''}">🔥 ${st}</span>
       <span title="Điểm kinh nghiệm">⭐ ${s.xp}</span>
-      <span title="Cá khô">🐟 ${s.fish}</span>
     </div>
   </header>`;
 };
@@ -516,7 +515,7 @@ function finishSession() {
     ${catLive(128, mood === 'happy' ? 'happy' : 'idle')}
     <h1>${title}</h1>
     ${s.scored ? `<p class="score">${pct}%</p><p class="muted">Đúng ${s.right}/${s.scored} câu</p>` : ''}
-    <p class="reward">+${xp} ⭐ ${fish ? `+${fish} 🐟` : ''}</p>
+    <p class="reward">+${xp} ⭐</p>
     ${extra ? `<p>${extra}</p>` : ''}
     <a class="btn primary wide" href="${back}">Tiếp tục</a>
     ${s.opts.test && pct < s.opts.pass ? `<a class="btn wide" href="#/review">Ôn câu sai</a>` : ''}
@@ -601,7 +600,7 @@ function viewProgress() {
       <div class="tile"><b>${kana}</b><small>chữ cái đã học</small></div>
       <div class="tile"><b>${words}</b><small>từ vựng</small></div>
       <div class="tile"><b>${kanji}</b><small>kanji</small></div>
-      <div class="tile"><b>${s.freezes} 🧊</b><small>đông lạnh chuỗi</small></div>
+      <div class="tile"><b>📅 ${Object.keys(s.days || {}).length}</b><small>ngày đã học</small></div>
     </section>
     <section class="card"><h3>Lộ trình JLPT</h3>
       <div class="lvl"><span>N5 (bài 1–25)</span><div class="bar"><i style="width:${n5}%"></i></div><b>${n5}%</b></div>
@@ -609,7 +608,7 @@ function viewProgress() {
     </section>
     <section class="card"><h3>Lịch học 16 tuần</h3>
       <div class="heat">${cells}</div>
-      <p class="legend small muted"><i class="c0"></i>chưa học <i class="c1"></i>có học <i class="c2"></i>đạt mục tiêu <i class="c3"></i>gấp đôi <i class="cf"></i>đông lạnh</p>
+      <p class="legend small muted"><i class="c0"></i>chưa học <i class="c1"></i>có học <i class="c2"></i>đạt mục tiêu <i class="c3"></i>gấp đôi</p>
     </section>`);
 }
 
@@ -628,10 +627,6 @@ async function viewProfile() {
       <p class="small">Đến giờ nhắc mà chưa đạt mục tiêu, Mèo sẽ báo khi bạn mở app. Thông báo đẩy lúc app đang đóng sẽ có sau khi cài máy chủ nhắc học.</p>
       <button class="btn" id="notif">${'Notification' in window && Notification.permission === 'granted' ? 'Đã bật thông báo ✓' : 'Cho phép thông báo'}</button>
       <p class="small muted">Trên iPhone: mở bằng Safari, bấm Chia sẻ, chọn "Thêm vào MH chính" rồi mở app từ màn hình chính.</p>
-    </section>
-    <section class="card"><h3>Cửa hàng của Mèo</h3>
-      <p class="small">Đông lạnh chuỗi giữ chuỗi ngày học khi bạn lỡ một ngày. Có tối đa 3 cái. Đang có: <b>${s.freezes} 🧊</b></p>
-      <button class="btn" id="buy">Mua 1 🧊 với ${store.FREEZE_PRICE} 🐟 (bạn có ${s.fish} 🐟)</button>
     </section>
     <section class="card" id="fam"></section>
     <section class="card"><h3>Tài khoản</h3>
@@ -654,10 +649,6 @@ async function viewProfile() {
     const p = await Notification.requestPermission();
     toast(p === 'granted' ? 'Đã bật thông báo' : 'Bạn chưa cho phép thông báo');
     viewProfile();
-  };
-  $('#buy').onclick = () => {
-    if (store.buyFreeze()) { toast('Đã mua 1 đông lạnh chuỗi 🧊'); viewProfile(); }
-    else toast(s.freezes >= 3 ? 'Bạn đã có đủ 3 cái' : 'Chưa đủ cá khô, học thêm nhé!');
   };
   const reset = $('#reset');
   reset.onclick = () => {
