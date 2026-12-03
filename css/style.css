@@ -137,26 +137,30 @@ body:has(.bottomnav) .ver { bottom: calc(66px + env(safe-area-inset-bottom)); }
 .goalcard p { margin: 8px 0 0; }
 .banner { display: block; text-decoration: none; font-weight: 700; background: #fff1e0; }
 .stage h2 { margin-top: 28px; }
-.path { list-style: none; padding: 0; margin: 0; }
-.node { position: relative; margin: 14px 0; display: flex; }
-.node.l { justify-content: flex-start; }
-.node.c { justify-content: center; }
-.node.r { justify-content: flex-end; }
-.node a { display: flex; align-items: center; gap: 12px; text-decoration: none; max-width: 78%; }
+.path { list-style: none; padding: 0; margin: 0; position: relative; }
+/* đường nối thẳng giữa các bài */
+.path::before { content: ''; position: absolute; left: 33px; top: 30px; bottom: 30px; border-left: 4px dotted var(--line); }
+.node { position: relative; margin: 10px 0; }
+.node a {
+  display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; min-height: 76px;
+  padding: 8px 12px 8px 6px; text-decoration: none; border-radius: 16px; position: relative;
+}
+.node.open a, .node.done a { background: var(--paper); border: 2px solid var(--line); }
+.node.locked a { border: 2px solid transparent; }
 .node .dot {
-  flex: none; width: 60px; height: 56px; display: grid; place-items: center; font-size: 1.4rem; font-weight: 800;
-  border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 5px 0 var(--ink); background: var(--paper);
+  flex: none; width: 52px; height: 52px; display: grid; place-items: center; font-size: 1.3rem; font-weight: 800;
+  border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 4px 0 var(--ink); background: var(--paper);
 }
 .node.open .dot { background: var(--primary); color: #fff; }
 .node.done .dot { background: var(--gold); }
-.node.locked .dot { background: #eee6d6; color: var(--locked); border-color: var(--locked); box-shadow: 0 5px 0 var(--locked); }
+.node.locked .dot { background: #eee6d6; color: var(--locked); border-color: var(--locked); box-shadow: 0 4px 0 var(--locked); }
 .node.locked .label { color: var(--locked); }
 .node.test .dot { border-radius: 12px; }
+.node .label { flex: 1; min-width: 0; }
 .node .label b { display: block; line-height: 1.25; }
 .node .label small { color: var(--muted); font-size: .8rem; }
-.node:has(.here) { margin-top: 52px; }
-.node a { position: relative; }
-.node .here { position: absolute; top: -50px; left: 4px; z-index: 2; }
+.node:has(.here) a { border-color: var(--primary); }
+.node .here { flex: none; order: 3; margin: -8px 0 -8px auto; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .zzz > * { animation: none; opacity: .8; } }
 

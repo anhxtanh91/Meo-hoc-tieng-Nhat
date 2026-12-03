@@ -201,8 +201,7 @@ function pathHtml(stageIds, section) {
       if (n.stage !== st.id) return;
       const done = nodeDone(n), open = nodeUnlocked(i), here = i === cur;
       const cls = done ? 'done' : open ? 'open' : 'locked';
-      const offset = ['l', 'c', 'r', 'c'][i % 4];
-      html += `<li class="node ${cls} ${offset} ${n.test ? 'test' : ''}">
+      html += `<li class="node ${cls} ${n.test ? 'test' : ''}">
         <a ${open ? `href="#/lesson/${n.id}"` : ''} aria-disabled="${!open}">
           ${here ? `<div class="here">${catLive(52)}</div>` : ''}
           <span class="dot">${done ? '✓' : n.test ? '🏁' : open ? '★' : '🔒'}</span>
